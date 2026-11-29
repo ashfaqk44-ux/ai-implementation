@@ -1,10 +1,14 @@
 # Starts the whole local setup in separate windows: mock Pixxi (seed data), receiver + orchestrator,
-# webhook subscriptions, and the live dashboard.
+# webhook subscriptions, and the live dashboard. First it runs the offline tests (free, a few
+# seconds; no real LLM calls). If any test fails, nothing is started.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\dev_up.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts\dev_up.ps1              # tests, then start
+#   powershell -ExecutionPolicy Bypass -File scripts\dev_up.ps1 -SkipTests   # start without tests
 #
 # Stop everything by closing the windows (or Ctrl+C in each). New leads created from the dashboard
 # make M1 (profile bootstrap) call the LLM (about $0.0008 each).
+
+param([switch]$SkipTests)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -21,6 +25,19 @@ if ($busy) {
     }
     Write-Host "Stop them first, e.g.  taskkill /PID <pid> /T /F   (then rerun this script)." -ForegroundColor Yellow
     exit 1
+}
+
+# Run the offline tests before starting anything (the `live` real-LLM test is deselected by default).
+if ($SkipTests) {
+    Write-Host "Skipping the tests (-SkipTests). Starting without checking the code." -ForegroundColor Yellow
+} else {
+    Write-Host "Running the offline tests..."
+    uv run pytest -q
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Tests failed, servers not started. Fix the failures above, or rerun with -SkipTests." -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "Tests passed." -ForegroundColor Green
 }
 
 function Start-Window($title, $command) {

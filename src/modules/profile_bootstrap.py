@@ -205,8 +205,9 @@ class ProfileBootstrap:
         self.prompt = load_prompt(PROMPT_NAME)
 
     def run(self, state: LeadState, tools: ReadTools, *, run_id: str, scenario_id: str | None = None,
-            llm: LLMService | None = None) -> AgentResult:
-        """C4 passes traced `tools` and a traced `llm` (C9). Without `llm`, self.llm is used."""
+            llm: LLMService | None = None, tracer: Any = None) -> AgentResult:
+        """C4 passes traced `tools`, a traced `llm` and its tracer (C9). M1 has no loop, so the tracer
+        is not used here: its reads and LLM call are traced by the wrappers. Without `llm`, self.llm is used."""
         llm = llm or self.llm
         lead_id = state["lead_id"]
         if already_bootstrapped(tools, lead_id):

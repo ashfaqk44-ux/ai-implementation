@@ -243,7 +243,7 @@ class Orchestrator:
         tools = TracedReadTools(self.tools, actor)
         llm = TracedLLMService(agent.llm, actor) if getattr(agent, "llm", None) is not None else None
         try:
-            result: AgentResult = agent.run(lead, tools, run_id=state["run_id"],
+            result: AgentResult = agent.run(lead, tools, run_id=state["run_id"], tracer=actor,
                                             scenario_id=state.get("scenario_id"), llm=llm)
         except TraceError:
             raise

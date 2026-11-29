@@ -1,5 +1,7 @@
 """Agent interface (README section 6).
 
+Agents 1 to 4 build on the shared loop in src/agents/loop.py (BaseAgent).
+
 Agents never call the write client themselves. They return an AgentResult and the
 orchestrator posts the notes and reminders through C8, so there is one audited exit point.
 """
@@ -60,4 +62,4 @@ class Agent(Protocol):
     agent_id: str
 
     def run(self, state: LeadState, tools: Any, *, run_id: str, scenario_id: str | None = None,
-            llm: Any = None) -> AgentResult: ...
+            llm: Any = None, tracer: Any = None) -> AgentResult: ...
