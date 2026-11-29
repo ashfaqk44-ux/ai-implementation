@@ -4,6 +4,8 @@
   recognise UPDATE_LEADS events caused by the system's own writes (loop guard).
 - webhook_seen: de-duplication keys for incoming webhooks.
 - webhook_log: every webhook received and what the receiver decided, with the reason.
+- trace_events: every action of C4, the modules and the agents, recorded by C9
+  (src/observability/). One trace_id per run (= the orchestrator's run_id).
 """
 
 from __future__ import annotations
@@ -37,6 +39,28 @@ CREATE TABLE IF NOT EXISTS webhook_log (
     reason TEXT NOT NULL,
     payload TEXT
 );
+CREATE TABLE IF NOT EXISTS trace_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trace_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    ts TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    lead_id INTEGER,
+    step INTEGER,
+    name TEXT,
+    payload TEXT,
+    prompt TEXT,
+    model TEXT,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    cost_usd REAL,
+    duration_ms REAL,
+    error TEXT,
+    scenario_id TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_trace_run ON trace_events (trace_id, seq);
+CREATE INDEX IF NOT EXISTS ix_trace_lead ON trace_events (lead_id);
 """
 
 
@@ -99,6 +123,48 @@ class MiddlewareStore:
     def webhook_log(self) -> list[dict]:
         with self._lock:
             return [dict(r) for r in self._conn.execute("SELECT * FROM webhook_log ORDER BY id")]
+
+    # -- trace events (C9) ---------------------------------------------------
+    TRACE_COLUMNS = ("trace_id", "seq", "ts", "kind", "actor", "lead_id", "step", "name", "payload", "prompt",
+                     "model", "input_tokens", "output_tokens", "cost_usd", "duration_ms", "error", "scenario_id")
+
+    def add_trace_event(self, row: dict) -> None:
+        """Insert one trace event. `payload` is stored as JSON. Raises on any database error."""
+        values = [row.get(c) for c in self.TRACE_COLUMNS]
+        values[self.TRACE_COLUMNS.index("payload")] = json.dumps(row.get("payload"), ensure_ascii=False, default=str)
+        with self._lock, self._conn:
+            self._conn.execute(
+                f"INSERT INTO trace_events ({', '.join(self.TRACE_COLUMNS)}) "
+                f"VALUES ({', '.join('?' for _ in self.TRACE_COLUMNS)})",
+                values,
+            )
+
+    def trace_events(self, trace_id: str | None = None, *, lead_id: int | None = None, actor: str | None = None,
+                     kind: str | None = None, errors_only: bool = False, limit: int | None = None) -> list[dict]:
+        """Trace events in recording order, filtered; payload parsed back from JSON."""
+        where, args = [], []
+        for column, value in (("trace_id", trace_id), ("lead_id", lead_id), ("actor", actor), ("kind", kind)):
+            if value is not None:
+                where.append(f"{column} = ?")
+                args.append(value)
+        if errors_only:
+            where.append("(kind = 'error' OR error IS NOT NULL)")
+        sql = "SELECT * FROM trace_events" + (f" WHERE {' AND '.join(where)}" if where else "") + " ORDER BY id"
+        if limit is not None:
+            sql += f" LIMIT {int(limit)}"
+        with self._lock:
+            rows = [dict(r) for r in self._conn.execute(sql, args)]
+        for r in rows:
+            r["payload"] = json.loads(r["payload"]) if r["payload"] else None
+        return rows
+
+    def trace_runs(self, limit: int = 50) -> list[dict]:
+        """One row per trace (newest first): id, start time, number of events, errors."""
+        with self._lock:
+            return [dict(r) for r in self._conn.execute(
+                "SELECT trace_id, MIN(ts) AS started, COUNT(*) AS events, "
+                "SUM(CASE WHEN kind = 'error' THEN 1 ELSE 0 END) AS errors "
+                "FROM trace_events GROUP BY trace_id ORDER BY MIN(id) DESC LIMIT ?", (int(limit),))]
 
     def close(self) -> None:
         self._conn.close()

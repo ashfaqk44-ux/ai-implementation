@@ -204,7 +204,10 @@ class ProfileBootstrap:
         self.settings = settings or get_settings()
         self.prompt = load_prompt(PROMPT_NAME)
 
-    def run(self, state: LeadState, tools: ReadTools, *, run_id: str, scenario_id: str | None = None) -> AgentResult:
+    def run(self, state: LeadState, tools: ReadTools, *, run_id: str, scenario_id: str | None = None,
+            llm: LLMService | None = None) -> AgentResult:
+        """C4 passes traced `tools` and a traced `llm` (C9). Without `llm`, self.llm is used."""
+        llm = llm or self.llm
         lead_id = state["lead_id"]
         if already_bootstrapped(tools, lead_id):
             return AgentResult(state_updates={"m1": "skipped: lead already has a Layer 1 note"})
@@ -226,7 +229,7 @@ class ProfileBootstrap:
         check = check_listing(lead, listing, self.settings.budget_tolerance)
         missing = missing_fields(lead)
 
-        hypothesis, record = self.llm.structured(
+        hypothesis, record = llm.structured(
             self.prompt,
             {"portal_facts": facts, "listing": listing_info, "listing_check": check, "missing_fields": missing},
             ProfileHypothesis,

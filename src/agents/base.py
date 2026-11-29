@@ -55,6 +55,9 @@ class AgentResult(BaseModel):
 
 
 class Agent(Protocol):
+    """C4 calls run() with traced tools and a traced LLM service (C9), never the raw ones."""
+
     agent_id: str
 
-    def run(self, state: LeadState, tools: Any) -> AgentResult: ...
+    def run(self, state: LeadState, tools: Any, *, run_id: str, scenario_id: str | None = None,
+            llm: Any = None) -> AgentResult: ...
