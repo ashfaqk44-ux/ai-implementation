@@ -1,4 +1,11 @@
-"""Live dashboard: watch new leads, the AI notes agents write, and what the receiver decided.
+"""Live dashboard: see, step by step, what the system does with each lead, and why.
+
+Tabs:
+- What's happening: pick a run (one Pixxi webhook or scheduled check) and read its story: a flow
+  diagram of the components it went through, then numbered plain-English steps built from the C9
+  trace (who read what, what the LLM was asked, what code validated, what was written).
+- Leads & notes: the leads table (with priority) and each lead's notes as stored in Pixxi.
+- Technical log: raw webhook decisions and orchestrator runs.
 
 Run (with the mock, receiver and subscriptions running; see CHAT_HISTORY.md section 5):
     uv run streamlit run ui/dashboard.py        ->  http://localhost:8501
@@ -38,6 +45,7 @@ from ui.data import (  # noqa: E402
     read_sqlite_rows,
     service_up,
 )
+from ui.story import EVENTS, NAMES, build_flow, build_story, flow_html, read_runs, read_trace, run_label, run_summary  # noqa: E402
 
 STATUS_LEADS = 15  # in mock mode, check the Layer 1 note status of the newest N leads
 
@@ -80,7 +88,7 @@ with st.sidebar:
                 created = mock.new_lead(next_arrival(load_arrivals(), existing))
                 st.session_state["selected_lead"] = created["id"]
                 st.toast(f"Lead {created['id']} arrived ({created.get('clientSource')}). "
-                         "M1's Layer 1 note appears in a few seconds.")
+                         "The run appears in the 'What's happening' tab within a few seconds.")
             except Exception as exc:
                 st.error(f"Could not create lead: {exc}")
 
@@ -114,7 +122,73 @@ with st.sidebar:
             st.session_state.pop("selected_lead", None)
             st.toast("Mock reset. Run `scripts.subscribe_webhooks` again to reconnect the receiver.")
 
-st.title("🏠 Pixxi Agents: live view")
+st.title("🏠 Pixxi Agents: what is happening")
+
+STATUS_COLOR = {"ok": "", "info": "", "warn": ":orange", "error": ":red"}
+
+
+# -- what's happening: the story of one run (auto-refreshing) ----------------------------------
+@st.fragment(run_every=refresh)
+def whats_happening() -> None:
+    st.caption("Every Pixxi webhook (a new lead, a note logged by a real estate agent) or scheduled check starts "
+               "an orchestrator **run**. Select a run to see, step by step, which component did what, and why. "
+               f"🤖 **LLM** marks steps that called the LLM ({settings.llm_model}); all other steps are deterministic code.")
+    with st.expander("ⓘ Components"):
+        st.markdown(
+            "- **Pixxi CRM**: the system of record. Sends a **webhook** for each event.\n"
+            "- **C1 Scheduler**: starts scheduled runs (dormancy checks) when there is no Pixxi event.\n"
+            "- **C3 Webhook receiver**: accepts Pixxi webhooks and ignores duplicates and the system's own writes "
+            "(loop guard).\n"
+            "- **C4 Orchestrator**: decides which agent runs. Policy rules first; the **supervisor** (LLM) chooses "
+            "only when more than one option is eligible. Its **commit check** validates every write.\n"
+            "- **M1 Profile bootstrap**: Layer 1 profile and first note for a new lead (from portal data).\n"
+            "- **Agent 1 Qualification**: Layer 2 (confirmed) profile from a real estate agent's notes.\n"
+            "- **Agent 2 Scoring**: lead score 0-100; calls **M2 Response prioritisation** for the contact window.\n"
+            "- **Agent 3 Re-engagement**: drafts a message for dormant leads; a human reviews and sends it.\n"
+            "- **C8 Write client**: the only path into Pixxi: AI-tagged notes and reminders. "
+            "The system never contacts a client and never reassigns a lead.")
+
+    runs = read_runs(settings.state_db, limit=80)
+    if not runs:
+        st.info("Nothing has happened yet. Click **➕ New lead arrives** in the sidebar, "
+                "then come back here.")
+        return
+    left, right = st.columns([1, 3], gap="large")
+    with left:
+        leads_seen = list(dict.fromkeys(r["lead_id"] for r in runs if r["lead_id"] is not None))
+        lead_filter = st.selectbox("Lead", ["All leads", *leads_seen],
+                                   format_func=lambda x: x if x == "All leads" else f"Lead {x}")
+        shown = runs if lead_filter == "All leads" else [r for r in runs if r["lead_id"] == lead_filter]
+        follow = st.toggle("Follow the newest run", value=True,
+                           help="On: always show the newest run. Off: pick one below.")
+        ids = [r["trace_id"] for r in shown][:25]
+        labels = {r["trace_id"]: run_label(r) for r in shown}
+        picked = st.radio("Runs (newest first)", ids, format_func=lambda t: labels.get(t, t),
+                          key="story_run", disabled=follow)
+        trace_id = ids[0] if follow or picked not in ids else picked
+
+    with right:
+        events = read_trace(settings.state_db, trace_id)
+        summary = run_summary(events)
+        lead_id = next((e["lead_id"] for e in events if e.get("lead_id") is not None), None)
+        title = EVENTS.get(summary["event"], summary["event"] or "Run")
+        st.subheader(title + (f" · lead {lead_id}" if lead_id is not None else ""))
+        st.markdown(flow_html(build_flow(events)), unsafe_allow_html=True)
+        m = st.columns(4)
+        m[0].metric("Outcome", summary["outcome"] or "running…")
+        m[1].metric("Writes (C8)", f"{summary['notes']} notes · {summary['reminders']} rem.")
+        m[2].metric("LLM calls", summary["llm_calls"])
+        m[3].metric("Cost (est.)", f"${summary['cost_usd']:.4f}")
+        details = st.toggle("Show the details of each step", value=False)
+        for k, step in enumerate(build_story(events), 1):
+            color = STATUS_COLOR.get(step.status, "")
+            text = f"{color}[{step.text}]" if color else step.text
+            st.markdown(f"**{k}.** `{step.time}` {step.icon} {text}" + (" · 🤖 **LLM**" if step.llm else ""))
+            if details and step.detail:
+                st.json(step.detail, expanded=False)
+        st.caption(f"C9 trace id `{trace_id}` · times in UTC · export: "
+                   f"`uv run python -m src.observability.export --run {trace_id}`")
+
 
 
 # -- metrics + leads + detail (auto-refreshing) -------------------------------------------
@@ -252,6 +326,10 @@ def activity_feed() -> None:
                        "A human note: Agent 1, then Agent 2. Events no built agent handles show no_route.")
 
 
-live_leads()
-st.divider()
-activity_feed()
+tab_story, tab_leads, tab_log = st.tabs(["🧭 What's happening", "📋 Leads & notes", "🔧 Technical log"])
+with tab_story:
+    whats_happening()
+with tab_leads:
+    live_leads()
+with tab_log:
+    activity_feed()
