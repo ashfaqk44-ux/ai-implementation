@@ -1,0 +1,86 @@
+[
+  {
+    "id": 9400003,
+    "leadId": 940010,
+    "createdBy": 2032,
+    "message": "Called client. Wants it for own use, the family will live there. Budget up to AED 1.73M. Budget is flexible for the right unit. No rush, maybe next year. Relocating for work. Just browsing for now.",
+    "type": "Note",
+    "properties": [],
+    "extend": null,
+    "viewingStartTime": null,
+    "viewingEndTime": null,
+    "createTime": "2026-11-08 10:00:00"
+  },
+  {
+    "id": 9400006,
+    "leadId": 940015,
+    "createdBy": 2033,
+    "message": "WhatsApp chat (pasted):\n10:00 Client: Buying as an investment, focused on rental yield.\n11:01 Agent (summary): Budget between AED 1.35M and AED 1.73M.\n12:02 Client: Budget is flexible for the right unit.\n13:03 Agent (summary): Will need a mortgage, not applied yet.\n14:04 Client: Portfolio diversification.\n15:05 Agent (summary): Just browsing for now.",
+    "type": "Note",
+    "properties": [],
+    "extend": null,
+    "viewingStartTime": null,
+    "viewingEndTime": null,
+    "createTime": "2026-11-25 10:00:00"
+  },
+  {
+    "id": 9400011,
+    "leadId": 940036,
+    "createdBy": 2034,
+    "message": "WhatsApp chat (pasted):\n10:00 Client: Buying a home to live in.\n11:01 Agent (summary): Budget between AED 1.30M and AED 1.66M.\n12:02 Client: Budget is firm, will not go higher.\n13:03 Agent (summary): Wants to complete within 3 months.\n14:04 Client: Will need a mortgage, not applied yet.\n15:05 Agent (summary): Relocating for work.\n16:00 Client: Wants to see a few options first.",
+    "type": "Note",
+    "properties": [],
+    "extend": null,
+    "viewingStartTime": null,
+    "viewingEndTime": null,
+    "createTime": "2026-11-20 10:00:00"
+  },
+  {
+    "id": 9400012,
+    "leadId": 940039,
+    "createdBy": 2033,
+    "message": "WhatsApp chat (pasted):\n10:00 Client: Wants it for own use, the family will live there.\n11:01 Agent (summary): Budget up to AED 3.99M.\n12:02 Client: Budget is flexible for the right unit.\n13:03 Agent (summary): Mortgage pre-approved.\n14:04 Client: Moving closer to school.\n15:05 Agent (summary): Wants to see a few options first.",
+    "type": "Note",
+    "properties": [],
+    "extend": null,
+    "viewingStartTime": null,
+    "viewingEndTime": null,
+    "createTime": "2026-11-25 10:00:00"
+  },
+  {
+    "id": 9400015,
+    "leadId": 940045,
+    "createdBy": 2031,
+    "message": "WhatsApp chat (pasted):\n10:00 Client: Budget is firm, will not go higher.\n11:01 Agent (summary): Will need a mortgage, not applied yet.\n12:02 Client: Just browsing for now.",
+    "type": "Note",
+    "properties": [],
+    "extend": null,
+    "viewingStartTime": null,
+    "viewingEndTime": null,
+    "createTime": "2026-11-13 10:00:00"
+  },
+  {
+    "id": 9400016,
+    "leadId": 940046,
+    "createdBy": 2032,
+    "message": "Called client. Buying as an investment, focused on rental yield. Budget between AED 0.51M and AED 0.66M. Budget is firm, will not go higher. Wants to move immediately. Cash buyer. Wants rental income. Asked to book a viewing this week.",
+    "type": "Note",
+    "properties": [],
+    "extend": null,
+    "viewingStartTime": null,
+    "viewingEndTime": null,
+    "createTime": "2026-11-20 10:00:00"
+  },
+  {
+    "id": 9400019,
+    "leadId": 940050,
+    "createdBy": 2032,
+    "message": "Call summary (9 min): buying as an investment, focused on rental yield; budget up to AED 1.01M; budget is flexible for the right unit; cash buyer; asked to book a viewing this week. Next step: send shortlist.",
+    "type": "Note",
+    "properties": [],
+    "extend": null,
+    "viewingStartTime": null,
+    "viewingEndTime": null,
+    "createTime": "2026-11-29 10:00:00"
+  }
+]

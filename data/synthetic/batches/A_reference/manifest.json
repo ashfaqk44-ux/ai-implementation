@@ -1,0 +1,45 @@
+{
+  "profile": "reference",
+  "folder": "A_reference",
+  "seed": 101,
+  "reference_time": "2026-11-30 10:00:00",
+  "counts": {
+    "leads_total": 100,
+    "leads_in_pixxi": 75,
+    "arrivals": 25,
+    "listings": 46,
+    "listing_arrivals": 4,
+    "activity_logs": 22,
+    "note_arrivals": 26,
+    "stages": {
+      "new": 25,
+      "contacted": 30,
+      "qualified": 20,
+      "dormant": 25
+    },
+    "sources": {
+      "portal": 45,
+      "client_referral": 22,
+      "social_media": 18,
+      "exhibition": 10,
+      "cold_call": 5
+    },
+    "products": {
+      "offplan_apartment": 63,
+      "ready_apartment": 15,
+      "villa": 12,
+      "rent_apartment": 10
+    },
+    "compliance": {
+      "high": 60,
+      "low": 40
+    },
+    "edge_cases": 10,
+    "note_styles": {
+      "note": 15,
+      "call_summary": 12,
+      "whatsapp": 14
+    }
+  },
+  "regenerate": "uv run python -m data.synthetic.generate_seed --profile reference --seed 101 --out data/synthetic/batches/A_reference"
+}

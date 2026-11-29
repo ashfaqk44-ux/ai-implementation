@@ -1,0 +1,2394 @@
+{
+  "profile": "hot",
+  "seed": 202,
+  "reference_time": "2026-11-30 10:00:00",
+  "tolerance": 0.1,
+  "dormancy_days": 30,
+  "stage_tag_map": {
+    "new": 39,
+    "contacted": 40,
+    "qualified": 41,
+    "dormant": 42
+  },
+  "written_before_agents_ran": true,
+  "score_bands": {
+    "high": [
+      70,
+      100
+    ],
+    "medium": [
+      40,
+      69
+    ],
+    "low": [
+      0,
+      39
+    ]
+  },
+  "score_band_rule": "high: confirmed high intent, near or unstated timeline, cash/approved mortgage/rent; low: confirmed low intent, or Layer 1 only with sparse data or an edge case; else medium",
+  "leads": [
+    {
+      "lead_id": 930001,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "ready_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 8,
+      "note_style": "note",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": null,
+          "budget_max_aed": 3010000,
+          "budget_flexibility": "flexible",
+          "timeline": "unknown",
+          "financing": "unknown",
+          "motivation": null,
+          "intent_level": "medium"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372005,
+          372006,
+          372010,
+          372011,
+          372012,
+          372014,
+          372020,
+          372022,
+          372026,
+          372027,
+          372028,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372903,
+          372904,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930002,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 14,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372006,
+          372011,
+          372012,
+          372014,
+          372020,
+          372027,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_1_qualification",
+            "reason": "only a no-answer contact log, nothing to qualify"
+          },
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372903,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930003,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "DUBIZZLE",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 21,
+      "note_style": "whatsapp",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "unknown",
+          "budget_min_aed": null,
+          "budget_max_aed": null,
+          "budget_flexibility": "flexible",
+          "timeline": "within_3_months",
+          "financing": "cash",
+          "motivation": "relocating for work",
+          "intent_level": "high"
+        },
+        "score_band": "high",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372009,
+          372018,
+          372021,
+          372025
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372902
+        ]
+      }
+    },
+    {
+      "lead_id": 930004,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "villa",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 4,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372036,
+          372042,
+          372044,
+          372045
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_1_qualification",
+            "reason": "only a no-answer contact log, nothing to qualify"
+          },
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930005,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "DUBIZZLE",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372005,
+          372006,
+          372010,
+          372011,
+          372014,
+          372020,
+          372022,
+          372026,
+          372027,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930006,
+      "stage": "dormant",
+      "arrives_as_new": false,
+      "compliance": "low",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "ready_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 74,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": true,
+        "listing_matches": [
+          372003,
+          372004,
+          372006,
+          372011,
+          372012,
+          372014,
+          372020,
+          372027,
+          372028,
+          372030,
+          372034,
+          372035,
+          372037,
+          372038
+        ],
+        "should_abstain": [],
+        "reverse_matches": [
+          372903,
+          372904,
+          372905,
+          372907,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930007,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "COLD_CALL",
+      "source_group": "cold_call",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 1,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          },
+          {
+            "agent": "agent_4_recommendation",
+            "reason": "no listing within the budget tolerance"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930008,
+      "stage": "dormant",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 132,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "unknown",
+          "budget_min_aed": null,
+          "budget_max_aed": null,
+          "budget_flexibility": "flexible",
+          "timeline": "3_to_6_months",
+          "financing": "unknown",
+          "motivation": "wants rental income",
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": true,
+        "listing_matches": [
+          372001,
+          372009,
+          372018,
+          372019,
+          372021,
+          372025,
+          372033
+        ],
+        "should_abstain": [],
+        "reverse_matches": [
+          372902
+        ]
+      }
+    },
+    {
+      "lead_id": 930009,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "low",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "rent_apartment",
+      "client_type": "RENT",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372015,
+          372023
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930010,
+      "stage": "dormant",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "COLD_CALL",
+      "source_group": "cold_call",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 141,
+      "note_style": "note",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "investor",
+          "budget_min_aed": null,
+          "budget_max_aed": null,
+          "budget_flexibility": "unknown",
+          "timeline": "over_6_months",
+          "financing": "cash",
+          "motivation": null,
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": true,
+        "listing_matches": [],
+        "should_abstain": [
+          {
+            "agent": "agent_4_recommendation",
+            "reason": "no listing within the budget tolerance"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930011,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "ready_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 19,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "unknown",
+          "budget_min_aed": null,
+          "budget_max_aed": null,
+          "budget_flexibility": "firm",
+          "timeline": "within_3_months",
+          "financing": "cash",
+          "motivation": "moving closer to school",
+          "intent_level": "high"
+        },
+        "score_band": "high",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372005,
+          372006,
+          372010,
+          372011,
+          372013,
+          372014,
+          372019,
+          372020,
+          372022,
+          372026,
+          372027,
+          372029,
+          372033,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372901,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930012,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 22,
+      "note_style": "whatsapp",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "unknown",
+          "budget_min_aed": 940000,
+          "budget_max_aed": 1520000,
+          "budget_flexibility": "unknown",
+          "timeline": "over_6_months",
+          "financing": "unknown",
+          "motivation": null,
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372002,
+          372005,
+          372009,
+          372010,
+          372013,
+          372018,
+          372019,
+          372021,
+          372022,
+          372025,
+          372026,
+          372029,
+          372033
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372901,
+          372902
+        ]
+      }
+    },
+    {
+      "lead_id": 930013,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "rent_apartment",
+      "client_type": "RENT",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372007,
+          372015,
+          372024,
+          372031
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930014,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "villa",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": true,
+      "edge_case": "missing_fields",
+      "days_since_human_activity": 4,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": null,
+          "budget_max_aed": 5860000,
+          "budget_flexibility": "flexible",
+          "timeline": "3_to_6_months",
+          "financing": "mortgage_approved",
+          "motivation": "upgrading for a growing family",
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372002,
+          372003,
+          372004,
+          372005,
+          372006,
+          372009,
+          372010,
+          372011,
+          372012,
+          372013,
+          372014,
+          372017,
+          372018,
+          372019,
+          372020,
+          372021,
+          372022,
+          372025,
+          372026,
+          372027,
+          372028,
+          372029,
+          372030,
+          372033,
+          372034,
+          372035,
+          372036,
+          372037,
+          372038,
+          372041,
+          372042,
+          372043,
+          372045
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372901,
+          372902,
+          372903,
+          372904,
+          372905,
+          372906,
+          372907,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930015,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 14,
+      "note_style": "whatsapp",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": null,
+          "budget_max_aed": 4510000,
+          "budget_flexibility": "unknown",
+          "timeline": "over_6_months",
+          "financing": "mortgage_approved",
+          "motivation": "upgrading for a growing family",
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372012,
+          372028,
+          372030,
+          372035,
+          372038,
+          372041,
+          372043
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372903,
+          372904,
+          372906,
+          372907
+        ]
+      }
+    },
+    {
+      "lead_id": 930016,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372005,
+          372006,
+          372010,
+          372011,
+          372012,
+          372014,
+          372020,
+          372022,
+          372026,
+          372027,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930017,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "EXHIBITION",
+      "source_group": "exhibition",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 13,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": 2500000,
+          "budget_max_aed": 4180000,
+          "budget_flexibility": "unknown",
+          "timeline": "within_3_months",
+          "financing": "mortgage_needed",
+          "motivation": "relocating for work",
+          "intent_level": "high"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372006,
+          372012,
+          372014,
+          372027,
+          372028,
+          372030,
+          372035,
+          372037,
+          372038,
+          372041,
+          372043
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372903,
+          372904,
+          372906,
+          372907,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930018,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "DUBIZZLE",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 2,
+      "note_style": "whatsapp",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "investor",
+          "budget_min_aed": null,
+          "budget_max_aed": 1040000,
+          "budget_flexibility": "unknown",
+          "timeline": "within_3_months",
+          "financing": "mortgage_approved",
+          "motivation": "wants rental income",
+          "intent_level": "high"
+        },
+        "score_band": "high",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372009,
+          372018,
+          372021,
+          372025
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372902
+        ]
+      }
+    },
+    {
+      "lead_id": 930019,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "DUBIZZLE",
+      "source_group": "portal",
+      "product": "villa",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 25,
+      "note_style": "note",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "unknown",
+          "budget_min_aed": null,
+          "budget_max_aed": null,
+          "budget_flexibility": "unknown",
+          "timeline": "unknown",
+          "financing": "cash",
+          "motivation": "upgrading for a growing family",
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372004,
+          372012,
+          372028,
+          372035,
+          372036,
+          372038,
+          372041,
+          372043
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372903,
+          372904,
+          372906,
+          372907
+        ]
+      }
+    },
+    {
+      "lead_id": 930020,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 20,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "unknown",
+          "budget_min_aed": 1210000,
+          "budget_max_aed": 1800000,
+          "budget_flexibility": "flexible",
+          "timeline": "3_to_6_months",
+          "financing": "cash",
+          "motivation": "relocating for work",
+          "intent_level": "medium"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372005,
+          372010,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372029,
+          372033
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372901
+        ]
+      }
+    },
+    {
+      "lead_id": 930021,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "ready_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372009,
+          372018,
+          372021,
+          372025
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930022,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 8,
+      "note_style": "note",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": null,
+          "budget_max_aed": 2410000,
+          "budget_flexibility": "unknown",
+          "timeline": "3_to_6_months",
+          "financing": "mortgage_approved",
+          "motivation": "relocating for work",
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372003,
+          372005,
+          372006,
+          372010,
+          372011,
+          372013,
+          372014,
+          372020,
+          372022,
+          372026,
+          372027,
+          372029,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372901,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930023,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "low",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372006,
+          372012,
+          372014,
+          372027,
+          372028,
+          372030,
+          372034,
+          372035,
+          372037,
+          372038,
+          372041,
+          372043
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930024,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": "budget_below_listing",
+      "days_since_human_activity": 1,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372006,
+          372011,
+          372014,
+          372020,
+          372027,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930025,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "rent_apartment",
+      "client_type": "RENT",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 7,
+      "note_style": "note",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "tenant",
+          "budget_min_aed": 81000,
+          "budget_max_aed": 121000,
+          "budget_flexibility": "flexible",
+          "timeline": "within_3_months",
+          "financing": "not_applicable",
+          "motivation": "lease ending soon",
+          "intent_level": "medium"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372007,
+          372015,
+          372016,
+          372024,
+          372031,
+          372039
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372908
+        ]
+      }
+    },
+    {
+      "lead_id": 930026,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "DUBIZZLE",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372006,
+          372012,
+          372014,
+          372028,
+          372030,
+          372035,
+          372038,
+          372041
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930027,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "villa",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372035,
+          372036,
+          372038,
+          372041,
+          372043,
+          372045
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930028,
+      "stage": "dormant",
+      "arrives_as_new": false,
+      "compliance": "low",
+      "source": "EXHIBITION",
+      "source_group": "exhibition",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 158,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "low",
+        "agent3_should_draft": true,
+        "listing_matches": [
+          372002,
+          372005,
+          372010,
+          372011,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372027,
+          372029,
+          372033,
+          372034,
+          372037
+        ],
+        "should_abstain": [],
+        "reverse_matches": [
+          372900,
+          372901,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930029,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 7,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "investor",
+          "budget_min_aed": null,
+          "budget_max_aed": 3450000,
+          "budget_flexibility": "firm",
+          "timeline": "within_3_months",
+          "financing": "mortgage_needed",
+          "motivation": "wants rental income",
+          "intent_level": "medium"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372006,
+          372011,
+          372012,
+          372014,
+          372020,
+          372027,
+          372028,
+          372030,
+          372034,
+          372035,
+          372037,
+          372038
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372903,
+          372904,
+          372905,
+          372907,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930030,
+      "stage": "dormant",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 108,
+      "note_style": "whatsapp",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "investor",
+          "budget_min_aed": null,
+          "budget_max_aed": 1930000,
+          "budget_flexibility": "unknown",
+          "timeline": "unknown",
+          "financing": "mortgage_approved",
+          "motivation": "wants rental income",
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": true,
+        "listing_matches": [
+          372002,
+          372005,
+          372010,
+          372011,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372029,
+          372033
+        ],
+        "should_abstain": [],
+        "reverse_matches": [
+          372900,
+          372901
+        ]
+      }
+    },
+    {
+      "lead_id": 930031,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372009,
+          372018,
+          372021,
+          372025
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930032,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "DUBIZZLE",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 5,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": null,
+          "budget_max_aed": 1970000,
+          "budget_flexibility": "firm",
+          "timeline": "3_to_6_months",
+          "financing": "mortgage_approved",
+          "motivation": "moving closer to school",
+          "intent_level": "medium"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372005,
+          372010,
+          372011,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372029,
+          372033
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372901
+        ]
+      }
+    },
+    {
+      "lead_id": 930033,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "EXHIBITION",
+      "source_group": "exhibition",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 8,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372003,
+          372005,
+          372006,
+          372010,
+          372011,
+          372012,
+          372013,
+          372014,
+          372020,
+          372022,
+          372026,
+          372027,
+          372029,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_1_qualification",
+            "reason": "only a no-answer contact log, nothing to qualify"
+          },
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372901,
+          372903,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930034,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "low",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "rent_apartment",
+      "client_type": "RENT",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 1,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372008,
+          372016,
+          372032,
+          372039,
+          372040
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930035,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "ready_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372006,
+          372011,
+          372012,
+          372014,
+          372020,
+          372027,
+          372028,
+          372030,
+          372034,
+          372035,
+          372037,
+          372038
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930036,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "ready_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372005,
+          372010,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372029,
+          372033
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930037,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "low",
+      "source": "EXHIBITION",
+      "source_group": "exhibition",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 22,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372005,
+          372006,
+          372011,
+          372012,
+          372014,
+          372020,
+          372027,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372903,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930038,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "villa",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 3,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": 3850000,
+          "budget_max_aed": 5970000,
+          "budget_flexibility": "flexible",
+          "timeline": "unknown",
+          "financing": "unknown",
+          "motivation": "relocating for work",
+          "intent_level": "low"
+        },
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372035,
+          372036,
+          372041,
+          372042,
+          372043,
+          372045
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372906
+        ]
+      }
+    },
+    {
+      "lead_id": 930039,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "low",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 1,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372004,
+          372012,
+          372028,
+          372035,
+          372038,
+          372041,
+          372043
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372903,
+          372904,
+          372906,
+          372907
+        ]
+      }
+    },
+    {
+      "lead_id": 930040,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "rent_apartment",
+      "client_type": "RENT",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372007,
+          372015,
+          372024,
+          372031
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930041,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": "no_listing",
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372005,
+          372010,
+          372011,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372027,
+          372029,
+          372033,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930042,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "ready_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 13,
+      "note_style": "whatsapp",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": 2400000,
+          "budget_max_aed": 3990000,
+          "budget_flexibility": "flexible",
+          "timeline": "within_3_months",
+          "financing": "mortgage_approved",
+          "motivation": "moving closer to school",
+          "intent_level": "medium"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372006,
+          372012,
+          372014,
+          372027,
+          372028,
+          372030,
+          372034,
+          372035,
+          372037,
+          372038,
+          372041,
+          372043
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372903,
+          372904,
+          372905,
+          372906,
+          372907,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930043,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372005,
+          372006,
+          372010,
+          372011,
+          372012,
+          372014,
+          372020,
+          372027,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930044,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "SOCIAL_MEDIA",
+      "source_group": "social_media",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 6,
+      "note_style": "call_summary",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": 810000,
+          "budget_max_aed": 1230000,
+          "budget_flexibility": "flexible",
+          "timeline": "immediate",
+          "financing": "cash",
+          "motivation": "upgrading for a growing family",
+          "intent_level": "high"
+        },
+        "score_band": "high",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372009,
+          372018,
+          372019,
+          372021,
+          372025,
+          372033
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372902
+        ]
+      }
+    },
+    {
+      "lead_id": 930045,
+      "stage": "contacted",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 18,
+      "note_style": "whatsapp",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "investor",
+          "budget_min_aed": null,
+          "budget_max_aed": null,
+          "budget_flexibility": "firm",
+          "timeline": "3_to_6_months",
+          "financing": "mortgage_approved",
+          "motivation": "wants rental income",
+          "intent_level": "medium"
+        },
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372005,
+          372006,
+          372011,
+          372014,
+          372020,
+          372027,
+          372030,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372900,
+          372903,
+          372905,
+          372909,
+          372911
+        ]
+      }
+    },
+    {
+      "lead_id": 930046,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "high",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "villa",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 6,
+      "note_style": "note",
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": true,
+        "layer2": {
+          "purpose": "end_user",
+          "budget_min_aed": 7910000,
+          "budget_max_aed": 10670000,
+          "budget_flexibility": "firm",
+          "timeline": "within_3_months",
+          "financing": "mortgage_approved",
+          "motivation": "moving closer to school",
+          "intent_level": "high"
+        },
+        "score_band": "high",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372046
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930047,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "low",
+      "source": "CLIENT_REFERRAL",
+      "source_group": "client_referral",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 1,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372005,
+          372010,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372029,
+          372033
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930048,
+      "stage": "qualified",
+      "arrives_as_new": false,
+      "compliance": "low",
+      "source": "EXHIBITION",
+      "source_group": "exhibition",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": false,
+      "sparse_portal_data": true,
+      "edge_case": null,
+      "days_since_human_activity": 11,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": false,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "low",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372001,
+          372009,
+          372018,
+          372021,
+          372025,
+          372033
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": [
+          372902
+        ]
+      }
+    },
+    {
+      "lead_id": 930049,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "high",
+      "source": "PROPERTY_FINDER",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372003,
+          372004,
+          372012,
+          372028,
+          372030,
+          372035,
+          372038,
+          372041
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    },
+    {
+      "lead_id": 930050,
+      "stage": "new",
+      "arrives_as_new": true,
+      "compliance": "low",
+      "source": "BAYUT",
+      "source_group": "portal",
+      "product": "offplan_apartment",
+      "client_type": "BUY",
+      "has_listing": true,
+      "sparse_portal_data": false,
+      "edge_case": null,
+      "days_since_human_activity": 0,
+      "note_style": null,
+      "expected": {
+        "m1_should_run": true,
+        "agent1_should_run": false,
+        "layer2": null,
+        "score_band": "medium",
+        "agent3_should_draft": false,
+        "listing_matches": [
+          372002,
+          372005,
+          372006,
+          372010,
+          372011,
+          372013,
+          372019,
+          372020,
+          372022,
+          372026,
+          372027,
+          372029,
+          372033,
+          372034,
+          372037
+        ],
+        "should_abstain": [
+          {
+            "agent": "agent_3_reengagement",
+            "reason": "not dormant"
+          }
+        ],
+        "reverse_matches": []
+      }
+    }
+  ]
+}

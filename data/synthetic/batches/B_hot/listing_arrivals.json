@@ -1,0 +1,385 @@
+[
+  {
+    "id": 372900,
+    "propertyId": "1003100372900",
+    "title": "New: Synthetic 2BR Ready Apartment, Jumeirah Village Circle",
+    "listingType": "SELL",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 1680000,
+    "bedRooms": 2,
+    "size": 1250,
+    "region": "Jumeirah Village Circle",
+    "regionId": "83",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "District 12",
+    "communityId": "701",
+    "developer": "Synthetic Developer 1",
+    "developerId": "10",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-04-20 10:00:00",
+    "updateTime": "2026-11-21 10:00:00",
+    "sellParam": {
+      "completionStatus": "COMPLETED",
+      "buildYear": "2023"
+    }
+  },
+  {
+    "id": 372901,
+    "propertyId": "1003100372901",
+    "title": "New: Synthetic 1BR Ready Apartment, Dubai Marina",
+    "listingType": "SELL",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 1480000,
+    "bedRooms": 1,
+    "size": 820,
+    "region": "Dubai Marina",
+    "regionId": "70",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Marina Promenade",
+    "communityId": "601",
+    "developer": "Synthetic Developer 2",
+    "developerId": "11",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-08-21 10:00:00",
+    "updateTime": "2026-11-08 10:00:00",
+    "sellParam": {
+      "completionStatus": "COMPLETED",
+      "buildYear": "2024"
+    }
+  },
+  {
+    "id": 372902,
+    "propertyId": "1003100372902",
+    "title": "New: Synthetic 1BR Off-plan Apartment, Jumeirah Village Circle",
+    "listingType": "NEW",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 940000,
+    "bedRooms": 1,
+    "size": 780,
+    "region": "Jumeirah Village Circle",
+    "regionId": "83",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "District 12",
+    "communityId": "701",
+    "developer": "Synthetic Developer 3",
+    "developerId": "12",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-09-13 10:00:00",
+    "updateTime": "2026-11-09 10:00:00",
+    "newParam": {
+      "handoverTime": "2029-04-01 00:00:00",
+      "completionStatus": "OFF_PLAN"
+    }
+  },
+  {
+    "id": 372903,
+    "propertyId": "1003100372903",
+    "title": "New: Synthetic 3BR Off-plan Apartment, Dubai Marina",
+    "listingType": "NEW",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 2870000,
+    "bedRooms": 3,
+    "size": 1650,
+    "region": "Dubai Marina",
+    "regionId": "70",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Marina Promenade",
+    "communityId": "601",
+    "developer": "Synthetic Developer 4",
+    "developerId": "13",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-04-24 10:00:00",
+    "updateTime": "2026-11-19 10:00:00",
+    "newParam": {
+      "handoverTime": "2028-08-01 00:00:00",
+      "completionStatus": "OFF_PLAN"
+    }
+  },
+  {
+    "id": 372904,
+    "propertyId": "1003100372904",
+    "title": "New: Synthetic 3BR Off-plan Apartment, Business Bay",
+    "listingType": "NEW",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 3300000,
+    "bedRooms": 3,
+    "size": 1650,
+    "region": "Business Bay",
+    "regionId": "48",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "The Metropolis Tower",
+    "communityId": "388",
+    "developer": "Synthetic Developer 1",
+    "developerId": "10",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-09-23 10:00:00",
+    "updateTime": "2026-11-01 10:00:00",
+    "newParam": {
+      "handoverTime": "2027-04-01 00:00:00",
+      "completionStatus": "OFF_PLAN"
+    }
+  },
+  {
+    "id": 372905,
+    "propertyId": "1003100372905",
+    "title": "New: Synthetic 2BR Off-plan Apartment, Dubai Marina",
+    "listingType": "NEW",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 2240000,
+    "bedRooms": 2,
+    "size": 1150,
+    "region": "Dubai Marina",
+    "regionId": "70",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Marina Promenade",
+    "communityId": "601",
+    "developer": "Synthetic Developer 2",
+    "developerId": "11",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-07-10 10:00:00",
+    "updateTime": "2026-11-13 10:00:00",
+    "newParam": {
+      "handoverTime": "2027-01-01 00:00:00",
+      "completionStatus": "OFF_PLAN"
+    }
+  },
+  {
+    "id": 372906,
+    "propertyId": "1003100372906",
+    "title": "New: Synthetic 4BR Ready Villa, Arabian Ranches",
+    "listingType": "SELL",
+    "propertyType": [
+      "VILLA"
+    ],
+    "status": "ACTIVE",
+    "price": 3890000,
+    "bedRooms": 4,
+    "size": 3200,
+    "region": "Arabian Ranches",
+    "regionId": "61",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Arabian Ranches 3",
+    "communityId": "512",
+    "developer": "Synthetic Developer 3",
+    "developerId": "12",
+    "photos": [],
+    "amenities": [
+      "Private Garden"
+    ],
+    "createTime": "2026-08-27 10:00:00",
+    "updateTime": "2026-11-07 10:00:00",
+    "sellParam": {
+      "completionStatus": "COMPLETED",
+      "buildYear": "2010"
+    }
+  },
+  {
+    "id": 372907,
+    "propertyId": "1003100372907",
+    "title": "New: Synthetic 3BR Off-plan Apartment, Dubai Marina",
+    "listingType": "NEW",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 3420000,
+    "bedRooms": 3,
+    "size": 1650,
+    "region": "Dubai Marina",
+    "regionId": "70",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Marina Promenade",
+    "communityId": "601",
+    "developer": "Synthetic Developer 4",
+    "developerId": "13",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-06-16 10:00:00",
+    "updateTime": "2026-11-05 10:00:00",
+    "newParam": {
+      "handoverTime": "2027-03-01 00:00:00",
+      "completionStatus": "OFF_PLAN"
+    }
+  },
+  {
+    "id": 372908,
+    "propertyId": "1003100372908",
+    "title": "New: Synthetic 1BR For rent Apartment, Dubai Hills Estate",
+    "listingType": "RENT",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 98000,
+    "bedRooms": 1,
+    "size": 750,
+    "region": "Dubai Hills Estate",
+    "regionId": "66",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Park Heights",
+    "communityId": "530",
+    "developer": "Synthetic Developer 1",
+    "developerId": "10",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-10-28 10:00:00",
+    "updateTime": "2026-11-18 10:00:00",
+    "rentParam": {
+      "completionStatus": "COMPLETED",
+      "rentalPeriod": "YEARLY"
+    }
+  },
+  {
+    "id": 372909,
+    "propertyId": "1003100372909",
+    "title": "New: Synthetic 1BR Off-plan Apartment, Downtown Dubai",
+    "listingType": "NEW",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 2250000,
+    "bedRooms": 1,
+    "size": 780,
+    "region": "Downtown Dubai",
+    "regionId": "52",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Opera District",
+    "communityId": "420",
+    "developer": "Synthetic Developer 2",
+    "developerId": "11",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-07-07 10:00:00",
+    "updateTime": "2026-11-25 10:00:00",
+    "newParam": {
+      "handoverTime": "2028-04-01 00:00:00",
+      "completionStatus": "OFF_PLAN"
+    }
+  },
+  {
+    "id": 372910,
+    "propertyId": "1003100372910",
+    "title": "New: Synthetic 1BR For rent Apartment, Jumeirah Village Circle",
+    "listingType": "RENT",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 59000,
+    "bedRooms": 1,
+    "size": 750,
+    "region": "Jumeirah Village Circle",
+    "regionId": "83",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "District 12",
+    "communityId": "701",
+    "developer": "Synthetic Developer 3",
+    "developerId": "12",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-08-22 10:00:00",
+    "updateTime": "2026-11-18 10:00:00",
+    "rentParam": {
+      "completionStatus": "COMPLETED",
+      "rentalPeriod": "YEARLY"
+    }
+  },
+  {
+    "id": 372911,
+    "propertyId": "1003100372911",
+    "title": "New: Synthetic 1BR Ready Apartment, Downtown Dubai",
+    "listingType": "SELL",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 2340000,
+    "bedRooms": 1,
+    "size": 820,
+    "region": "Downtown Dubai",
+    "regionId": "52",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Opera District",
+    "communityId": "420",
+    "developer": "Synthetic Developer 4",
+    "developerId": "13",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-07-27 10:00:00",
+    "updateTime": "2026-11-02 10:00:00",
+    "sellParam": {
+      "completionStatus": "COMPLETED",
+      "buildYear": "2013"
+    }
+  }
+]

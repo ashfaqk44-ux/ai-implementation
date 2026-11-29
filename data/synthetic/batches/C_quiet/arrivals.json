@@ -1,0 +1,225 @@
+[
+  {
+    "id": 940002,
+    "createBy": 2032,
+    "updateBy": 2032,
+    "createTime": "2026-11-29 08:57:00",
+    "updateTime": "2026-11-29 08:57:00",
+    "clientType": "BUY",
+    "tagId": 39,
+    "name": "Synthetic Lead C002",
+    "phone": "+97150940002",
+    "email": "c002@example.invalid",
+    "nationality": "Pakistan",
+    "gender": "UNKNOWN",
+    "houseType": [
+      "APARTMENT"
+    ],
+    "rooms": "Studio|1",
+    "budget": "500000|680000",
+    "size": "624|1014",
+    "payMethod": "MORTGAGE",
+    "regionId": 83,
+    "communityId": 701,
+    "region": "Jumeirah Village Circle",
+    "community": "District 12",
+    "clientSource": "PROPERTY_FINDER",
+    "status": "ACTIVE",
+    "agentId": 2032,
+    "agentInfo": {
+      "id": 2032,
+      "name": "Synthetic Agent B",
+      "email": "agent.b@example.invalid",
+      "phone": "+971509000002"
+    },
+    "projectType": [
+      "OFF_PLAN"
+    ],
+    "buyerType": "INVESTOR",
+    "notes": "Enquired via Property Finder about 'Synthetic 1BR Off-plan Apartment, Jumeirah Village Circle'.",
+    "property": {
+      "id": 382018,
+      "propertyId": "1003100382018",
+      "title": "Synthetic 1BR Off-plan Apartment, Jumeirah Village Circle"
+    },
+    "reminderCount": 0,
+    "isDuplicated": false,
+    "customFields": null
+  },
+  {
+    "id": 940004,
+    "createBy": 2034,
+    "updateBy": 2034,
+    "createTime": "2026-11-30 09:19:00",
+    "updateTime": "2026-11-30 09:19:00",
+    "clientType": "RENT",
+    "tagId": 39,
+    "name": "Synthetic Lead C004",
+    "phone": "+97150940004",
+    "email": "c004@example.invalid",
+    "nationality": "Russia",
+    "gender": "UNKNOWN",
+    "houseType": null,
+    "rooms": null,
+    "budget": "56000|76000",
+    "size": null,
+    "payMethod": null,
+    "regionId": 70,
+    "communityId": null,
+    "region": "Dubai Marina",
+    "community": null,
+    "clientSource": "SOCIAL_MEDIA",
+    "status": "ACTIVE",
+    "agentId": 2034,
+    "agentInfo": {
+      "id": 2034,
+      "name": "Synthetic Agent D",
+      "email": "agent.d@example.invalid",
+      "phone": "+971509000004"
+    },
+    "projectType": null,
+    "buyerType": null,
+    "notes": "Enquired via Social Media about 'Synthetic 1BR For rent Apartment, Dubai Marina'.",
+    "property": {
+      "id": 382015,
+      "propertyId": "1003100382015",
+      "title": "Synthetic 1BR For rent Apartment, Dubai Marina"
+    },
+    "reminderCount": 0,
+    "isDuplicated": false,
+    "customFields": null
+  },
+  {
+    "id": 940020,
+    "createBy": 2034,
+    "updateBy": 2034,
+    "createTime": "2026-11-29 15:14:00",
+    "updateTime": "2026-11-29 15:14:00",
+    "clientType": "BUY",
+    "tagId": 39,
+    "name": "Synthetic Lead C020",
+    "phone": "+97150940020",
+    "email": "c020@example.invalid",
+    "nationality": "Saudi Arabia",
+    "gender": "UNKNOWN",
+    "houseType": [
+      "APARTMENT"
+    ],
+    "rooms": "Studio|1",
+    "budget": "850000|1150000",
+    "size": "360|585",
+    "payMethod": null,
+    "regionId": 66,
+    "communityId": 530,
+    "region": "Dubai Hills Estate",
+    "community": "Park Heights",
+    "clientSource": "CLIENT_REFERRAL",
+    "status": "ACTIVE",
+    "agentId": 2034,
+    "agentInfo": {
+      "id": 2034,
+      "name": "Synthetic Agent D",
+      "email": "agent.d@example.invalid",
+      "phone": "+971509000004"
+    },
+    "projectType": [
+      "OFF_PLAN"
+    ],
+    "buyerType": "INVESTOR",
+    "notes": "Enquired via Client Referral about 'Synthetic Studio Off-plan Apartment, Dubai Hills Estate'.",
+    "property": {
+      "id": 382025,
+      "propertyId": "1003100382025",
+      "title": "Synthetic Studio Off-plan Apartment, Dubai Hills Estate"
+    },
+    "reminderCount": 0,
+    "isDuplicated": false,
+    "customFields": null
+  },
+  {
+    "id": 940032,
+    "createBy": 2034,
+    "updateBy": 2034,
+    "createTime": "2026-11-30 02:43:00",
+    "updateTime": "2026-11-30 02:43:00",
+    "clientType": "BUY",
+    "tagId": 39,
+    "name": "Synthetic Lead C032",
+    "phone": "+97150940032",
+    "email": "c032@example.invalid",
+    "nationality": "Saudi Arabia",
+    "gender": "UNKNOWN",
+    "houseType": [
+      "APARTMENT"
+    ],
+    "rooms": "Studio|0",
+    "budget": "1090000|1590000",
+    "size": "360|585",
+    "payMethod": null,
+    "regionId": 52,
+    "communityId": 420,
+    "region": "Downtown Dubai",
+    "community": "Opera District",
+    "clientSource": "CLIENT_REFERRAL",
+    "status": "ACTIVE",
+    "agentId": 2034,
+    "agentInfo": {
+      "id": 2034,
+      "name": "Synthetic Agent D",
+      "email": "agent.d@example.invalid",
+      "phone": "+971509000004"
+    },
+    "projectType": [
+      "OFF_PLAN"
+    ],
+    "buyerType": "OWNED",
+    "notes": "Enquired via Client Referral.",
+    "property": null,
+    "reminderCount": 0,
+    "isDuplicated": false,
+    "customFields": null
+  },
+  {
+    "id": 940033,
+    "createBy": 2031,
+    "updateBy": 2031,
+    "createTime": "2026-11-30 05:05:00",
+    "updateTime": "2026-11-30 05:05:00",
+    "clientType": "BUY",
+    "tagId": 39,
+    "name": "Synthetic Lead C033",
+    "phone": "+97150940033",
+    "email": "c033@example.invalid",
+    "nationality": "Germany",
+    "gender": "UNKNOWN",
+    "houseType": [
+      "APARTMENT"
+    ],
+    "rooms": "2|3",
+    "budget": "1980000|2630000",
+    "size": "1000|1625",
+    "payMethod": null,
+    "regionId": 70,
+    "communityId": 601,
+    "region": "Dubai Marina",
+    "community": "Marina Promenade",
+    "clientSource": "CLIENT_REFERRAL",
+    "status": "ACTIVE",
+    "agentId": 2031,
+    "agentInfo": {
+      "id": 2031,
+      "name": "Synthetic Agent A",
+      "email": "agent.a@example.invalid",
+      "phone": "+971509000001"
+    },
+    "projectType": [
+      "COMPLETED"
+    ],
+    "buyerType": "OWNED",
+    "notes": "Enquired via Client Referral.",
+    "property": null,
+    "reminderCount": 0,
+    "isDuplicated": false,
+    "customFields": null
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "profile": "hot",
+  "folder": "B_hot",
+  "seed": 202,
+  "reference_time": "2026-11-30 10:00:00",
+  "counts": {
+    "leads_total": 50,
+    "leads_in_pixxi": 30,
+    "arrivals": 20,
+    "listings": 46,
+    "listing_arrivals": 12,
+    "activity_logs": 14,
+    "note_arrivals": 19,
+    "stages": {
+      "new": 20,
+      "contacted": 15,
+      "qualified": 10,
+      "dormant": 5
+    },
+    "sources": {
+      "portal": 23,
+      "client_referral": 11,
+      "social_media": 9,
+      "exhibition": 5,
+      "cold_call": 2
+    },
+    "products": {
+      "offplan_apartment": 32,
+      "ready_apartment": 7,
+      "villa": 6,
+      "rent_apartment": 5
+    },
+    "compliance": {
+      "high": 40,
+      "low": 10
+    },
+    "edge_cases": 3,
+    "note_styles": {
+      "note": 6,
+      "call_summary": 9,
+      "whatsapp": 7
+    }
+  },
+  "regenerate": "uv run python -m data.synthetic.generate_seed --profile hot --seed 202 --out data/synthetic/batches/B_hot"
+}

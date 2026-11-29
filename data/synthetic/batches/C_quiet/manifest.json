@@ -1,0 +1,45 @@
+{
+  "profile": "quiet",
+  "folder": "C_quiet",
+  "seed": 303,
+  "reference_time": "2026-11-30 10:00:00",
+  "counts": {
+    "leads_total": 50,
+    "leads_in_pixxi": 45,
+    "arrivals": 5,
+    "listings": 46,
+    "listing_arrivals": 2,
+    "activity_logs": 12,
+    "note_arrivals": 7,
+    "stages": {
+      "new": 5,
+      "contacted": 10,
+      "qualified": 10,
+      "dormant": 25
+    },
+    "sources": {
+      "portal": 23,
+      "client_referral": 11,
+      "social_media": 9,
+      "exhibition": 5,
+      "cold_call": 2
+    },
+    "products": {
+      "offplan_apartment": 32,
+      "ready_apartment": 7,
+      "villa": 6,
+      "rent_apartment": 5
+    },
+    "compliance": {
+      "high": 18,
+      "low": 32
+    },
+    "edge_cases": 13,
+    "note_styles": {
+      "note": 4,
+      "call_summary": 5,
+      "whatsapp": 6
+    }
+  },
+  "regenerate": "uv run python -m data.synthetic.generate_seed --profile quiet --seed 303 --out data/synthetic/batches/C_quiet"
+}

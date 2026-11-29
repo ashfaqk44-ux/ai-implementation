@@ -1,0 +1,130 @@
+[
+  {
+    "id": 362900,
+    "propertyId": "1003100362900",
+    "title": "New: Synthetic 2BR Ready Apartment, Dubai Hills Estate",
+    "listingType": "SELL",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 2270000,
+    "bedRooms": 2,
+    "size": 1250,
+    "region": "Dubai Hills Estate",
+    "regionId": "66",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Park Heights",
+    "communityId": "530",
+    "developer": "Synthetic Developer 1",
+    "developerId": "10",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-06-16 10:00:00",
+    "updateTime": "2026-11-29 10:00:00",
+    "sellParam": {
+      "completionStatus": "COMPLETED",
+      "buildYear": "2014"
+    }
+  },
+  {
+    "id": 362901,
+    "propertyId": "1003100362901",
+    "title": "New: Synthetic 1BR Ready Apartment, Jumeirah Village Circle",
+    "listingType": "SELL",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 1050000,
+    "bedRooms": 1,
+    "size": 820,
+    "region": "Jumeirah Village Circle",
+    "regionId": "83",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "District 12",
+    "communityId": "701",
+    "developer": "Synthetic Developer 2",
+    "developerId": "11",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-05-27 10:00:00",
+    "updateTime": "2026-11-22 10:00:00",
+    "sellParam": {
+      "completionStatus": "COMPLETED",
+      "buildYear": "2020"
+    }
+  },
+  {
+    "id": 362902,
+    "propertyId": "1003100362902",
+    "title": "New: Synthetic 2BR For rent Apartment, Dubai Hills Estate",
+    "listingType": "RENT",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 144000,
+    "bedRooms": 2,
+    "size": 1100,
+    "region": "Dubai Hills Estate",
+    "regionId": "66",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Park Heights",
+    "communityId": "530",
+    "developer": "Synthetic Developer 3",
+    "developerId": "12",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-07-12 10:00:00",
+    "updateTime": "2026-11-28 10:00:00",
+    "rentParam": {
+      "completionStatus": "COMPLETED",
+      "rentalPeriod": "YEARLY"
+    }
+  },
+  {
+    "id": 362903,
+    "propertyId": "1003100362903",
+    "title": "New: Synthetic Studio Off-plan Apartment, Dubai Hills Estate",
+    "listingType": "NEW",
+    "propertyType": [
+      "APARTMENT"
+    ],
+    "status": "ACTIVE",
+    "price": 830000,
+    "bedRooms": 0,
+    "size": 450,
+    "region": "Dubai Hills Estate",
+    "regionId": "66",
+    "cityId": 41,
+    "cityName": "Dubai",
+    "community": "Park Heights",
+    "communityId": "530",
+    "developer": "Synthetic Developer 4",
+    "developerId": "13",
+    "photos": [],
+    "amenities": [
+      "Shared Pool",
+      "Gym"
+    ],
+    "createTime": "2026-06-03 10:00:00",
+    "updateTime": "2026-11-01 10:00:00",
+    "newParam": {
+      "handoverTime": "2027-01-01 00:00:00",
+      "completionStatus": "OFF_PLAN"
+    }
+  }
+]

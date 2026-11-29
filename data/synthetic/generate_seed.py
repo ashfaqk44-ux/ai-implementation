@@ -26,7 +26,9 @@ Everything is synthetic: names are "Synthetic Lead Snn", e-mails use the reserve
 present only because the Pixxi schema has them; the middleware never uses them for scoring
 or sends them to the LLM.
 
-Run:  uv run python data/synthetic/generate_seed.py
+Run:  uv run python data/synthetic/generate_seed.py                 # this 16-lead seed set
+      uv run python -m data.synthetic.generate_seed --all-batches     # evaluation batches A, B, C (gap 11)
+      uv run python -m data.synthetic.generate_seed --profile hot --seed 202 --out data/synthetic/batches/B_hot
 """
 
 from __future__ import annotations
@@ -295,6 +297,36 @@ def write_seed(out_dir: Path = OUT_DIR, seed: int = SEED) -> dict:
     return data
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
+    """No arguments: the 16-lead seed set (unit tests). --profile / --all-batches: evaluation batches
+    (data/synthetic/batches.py, gap 11)."""
+    import argparse
+    import dataclasses
+
+    parser = argparse.ArgumentParser(description="Generate the seed set or the evaluation batches.")
+    parser.add_argument("--profile", choices=("reference", "hot", "quiet"), help="one evaluation batch")
+    parser.add_argument("--seed", type=int, default=None, help="random seed (default: the profile's own)")
+    parser.add_argument("--out", type=Path, default=None, help="output folder (default: batches/<A|B|C>_...)")
+    parser.add_argument("--all-batches", action="store_true", help="write batches A, B and C")
+    args = parser.parse_args(argv)
+    if args.all_batches or args.profile:
+        try:
+            from data.synthetic.batches import BATCH_DIR, PROFILES, write_batch
+        except ImportError:  # run as a script: data/synthetic is on the path
+            from batches import BATCH_DIR, PROFILES, write_batch  # type: ignore[no-redef]
+        names = list(PROFILES) if args.all_batches else [args.profile]
+        for name in names:
+            profile = PROFILES[name] if args.seed is None or args.all_batches else                 dataclasses.replace(PROFILES[name], seed=args.seed)
+            out = args.out if args.out and not args.all_batches else BATCH_DIR / profile.folder
+            c = write_batch(profile, out)["manifest"]["counts"]
+            print(f"{profile.folder}: {c['leads_total']} leads ({c['leads_in_pixxi']} in Pixxi, {c['arrivals']} arrivals), "
+                  f"{c['listings']} listings (+{c['listing_arrivals']} arriving), {c['activity_logs']} activity logs, "
+                  f"{c['note_arrivals']} note arrivals -> {out}")
+        return 0
     d = write_seed()
     print(f"Wrote {len(d['leads'])} leads, {len(d['arrivals'])} arrivals, {len(d['listings'])} listings to {OUT_DIR}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
