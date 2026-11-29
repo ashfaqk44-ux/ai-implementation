@@ -55,3 +55,16 @@ def test_action_items_render_as_list_and_round_trip():
 
 def test_empty_action_items_keep_the_original_json_shape():
     assert '"action_items"' not in note().to_json()
+
+
+
+def test_action_heading_is_optional_and_backward_compatible():
+    from src.audit.note import DEFAULT_ACTION_HEADING, AgentNote, parse_message
+
+    plain = AgentNote(agent_id="m1_profile_bootstrap", run_id="r", lead_id=1, summary="s", rationale="r",
+                      action_items=["Timeline?"])
+    assert DEFAULT_ACTION_HEADING in plain.to_message() and "action_heading" not in plain.to_json()
+    custom = plain.model_copy(update={"action_heading": "Draft message for you to send:"})
+    assert "Draft message for you to send:" in custom.to_message()
+    assert DEFAULT_ACTION_HEADING not in custom.to_message()
+    assert parse_message(custom.to_message()) == custom

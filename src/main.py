@@ -14,6 +14,7 @@ import logging
 from fastapi import FastAPI
 
 from src.agents.qualification import QualificationAgent
+from src.agents.reengagement import ReengagementAgent
 from src.agents.scoring import ScoringAgent
 from src.modules.profile_bootstrap import ProfileBootstrap
 from src.audit.store import MiddlewareStore
@@ -39,6 +40,7 @@ def build_orchestrator(
         ProfileBootstrap.agent_id: ProfileBootstrap(llm, settings),  # M1
         QualificationAgent.agent_id: QualificationAgent(llm, settings),  # Agent 1
         ScoringAgent.agent_id: ScoringAgent(llm, settings),  # Agent 2 (calls M2)
+        ReengagementAgent.agent_id: ReengagementAgent(llm, settings),  # Agent 3 (timer runs, calls M2)
     }
     return Orchestrator(read_tools, write_client, agents,
                         run_log=settings.eval_runs_dir / "orchestrator_runs.jsonl", store=store,

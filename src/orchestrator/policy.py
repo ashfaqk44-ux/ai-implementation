@@ -104,7 +104,10 @@ POLICY: dict[str, AgentSpec] = {s.agent_id: s for s in (
               after=("agent_1_qualification",)),  # score the confirmed profile, not the old one
     AgentSpec("agent_3_reengagement",
               "Agent 3 Re-engagement: for a dormant lead, drafts a message for a human to send.",
-              events=frozenset({SCHEDULER}), rules=(needs_layer1,)),
+              # Runs first by rule on a timer run (that is what the run is for), so no supervisor
+              # LLM call per lead. No Layer 1 rule: older leads have no M1 note but can be dormant.
+              # Agent 3 checks dormancy itself (code, in its precheck) and abstains if not dormant.
+              events=frozenset({SCHEDULER}), first_for=frozenset({SCHEDULER})),
     AgentSpec("agent_4_recommendation",
               "Agent 4 Property recommendation: matches the lead to listings within the budget tolerance "
               "(forward), or a new listing to leads (reverse).",

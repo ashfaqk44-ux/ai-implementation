@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 SCHEMA = "pixxi-agent-note/1"
 TRAILER_PREFIX = f"-- {SCHEMA} "
 AI_TITLE_PREFIX = "[AI]"
+DEFAULT_ACTION_HEADING = "Please confirm with the client and log a note:"
 _TRAILER_RE = re.compile(r"^-- pixxi-agent-note/\d+ (\{.*\})\s*$", re.MULTILINE)
 
 
@@ -50,17 +51,22 @@ class AgentNote(BaseModel):
     # Optional asks for the real estate agent (e.g. M1's details to confirm). Rendered
     # as a bullet list; left out of the JSON when empty so older notes keep the same shape.
     action_items: list[str] = Field(default_factory=list)
+    # Optional heading above action_items (default: the confirm-with-the-client heading). Also
+    # left out of the JSON when unset, so older notes keep the same shape and schema version.
+    action_heading: str | None = None
 
     def to_json(self) -> str:
         data = self.model_dump(mode="json", by_alias=True)
         if not data["action_items"]:
             del data["action_items"]
+        if data["action_heading"] is None:
+            del data["action_heading"]
         return json.dumps(data, ensure_ascii=True, separators=(",", ":"))
 
     def to_message(self) -> str:
         lines = [f"[AI {self.agent_id}] {self.summary}", f"Rationale: {self.rationale}"]
         if self.action_items:
-            lines.append("Please confirm with the client and log a note:")
+            lines.append(self.action_heading or DEFAULT_ACTION_HEADING)
             lines.extend(f"- {item}" for item in self.action_items)
         lines.append(f"{TRAILER_PREFIX}{self.to_json()}")
         return "\n".join(lines)

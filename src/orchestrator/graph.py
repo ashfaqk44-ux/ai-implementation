@@ -58,7 +58,7 @@ from src.observability import (
     TracedReadTools,
     TracedWriteClient,
 )
-from src.orchestrator.policy import POLICY, AgentSpec, RunFacts, candidates, eligible
+from src.orchestrator.policy import POLICY, SCHEDULER, AgentSpec, RunFacts, candidates, eligible
 from src.orchestrator.state import LeadState
 from src.pixxi.read_tools import ReadTools
 from src.pixxi.write_client import WriteClient
@@ -343,6 +343,29 @@ class Orchestrator:
         log.info("run %s %s lead=%s -> %s %s", run_id, event.event, event.lead_id,
                  final.get("outcome"), final.get("detail", ""))
         return final
+
+    def sweep(self, scenario_id: str | None = None) -> list[RunState]:
+        """A timer run (C1 calls this; gap 10 adds the timer): one SCHEDULER run per ACTIVE lead.
+
+        The sweep itself is traced under its own trace id (actor C1): the lead list it read and how
+        many runs it started. Each lead's run is an ordinary traced run, in which Agent 3 decides
+        (code first) whether the lead is dormant.
+        """
+        if not candidates(SCHEDULER, set(self.agents), self.policy):
+            return []
+        sweep_id = new_run_id(SCHEDULER, "all")
+        tracer = Tracer(self.store, sweep_id, scenario_id=scenario_id)
+        c1 = tracer.for_actor("C1")
+        tracer.emit("run_start", name=SCHEDULER, actor="C1", payload={"event": SCHEDULER, "sweep": True})
+        leads = list(TracedReadTools(self.tools, c1).iter_leads(status="ACTIVE"))
+        tracer.emit("decision", name="sweep", actor="C1",
+                    payload={"active_leads": len(leads), "lead_ids": [l.id for l in leads]})
+        runs = [self.handle(WebhookEvent(event=SCHEDULER, payload={}, lead_id=l.id), scenario_id=scenario_id)
+                for l in leads]
+        tracer.emit("run_end", name="completed", actor="C1",
+                    payload={"runs": len(runs), "notes_posted": sum(r.get("notes_posted") or 0 for r in runs),
+                             "errors": sum(1 for r in runs if r.get("outcome") == "error")})
+        return runs
 
     def _log(self, final: RunState) -> None:
         if self.run_log is None:

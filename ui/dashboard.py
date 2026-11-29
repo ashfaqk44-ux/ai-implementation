@@ -200,11 +200,15 @@ def live_leads() -> None:
                         st.markdown("**Factors:** " + " · ".join(
                             f"{'▲' if f.get('effect') == 'raises' else '▼'} {f.get('factor')}"
                             for f in n.ai.decision["factors"]))
-                    if n.ai.action_items:
+                    if n.ai.decision.get("draft"):  # Agent 3: a message for the human to send
+                        st.markdown(f"✉️ **Draft for you to send** ({n.ai.decision.get('channel')}) · "
+                                    "the system never contacts the client")
+                        st.info(n.ai.decision["draft"])
+                    elif n.ai.action_items:
                         st.markdown("**Please confirm with the client:**\n" +
                                     "\n".join(f"- {q}" for q in n.ai.action_items))
                     shown = {"layer", "priority_tier", "contact_within_hours", "priority_source",
-                             "reassignment_suggested", "factors"}
+                             "reassignment_suggested", "factors", "draft", "channel"}
                     chips = [f"`{k}: {v}`" for k, v in n.ai.decision.items() if k not in shown]
                     check = (n.ai.input_signals or {}).get("listing_check", {}).get("result")
                     if check:
