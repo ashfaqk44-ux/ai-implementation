@@ -35,7 +35,8 @@ def build_orchestrator(
     llm = llm or LLMService(settings)
     agents = {ProfileBootstrap.agent_id: ProfileBootstrap(llm, settings)}
     return Orchestrator(read_tools, write_client, agents,
-                        run_log=settings.eval_runs_dir / "orchestrator_runs.jsonl", store=store)
+                        run_log=settings.eval_runs_dir / "orchestrator_runs.jsonl", store=store,
+                        supervisor_llm=llm)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

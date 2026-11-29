@@ -208,7 +208,7 @@ def activity_feed() -> None:
                            "route": " → ".join(r.get("route") or []) or "—", "outcome": r.get("outcome"),
                            "notes": r.get("notes_posted"), "detail": r.get("detail")} for r in runs],
                          hide_index=True, width="stretch", height=360)
-            st.caption("Times in UTC. The fixed route only sends ADD_LEADS → M1 so far; other events show no_route.")
+            st.caption("Times in UTC. The supervisor runs M1 first for ADD_LEADS; events no built agent handles show no_route.")
 
 
 live_leads()

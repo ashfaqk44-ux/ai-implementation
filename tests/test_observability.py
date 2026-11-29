@@ -162,11 +162,11 @@ def test_a_run_is_traced_end_to_end(make_pipeline, settings):
     assert seq.index("llm_call") < seq.index("commit_check") < seq.index("write")
     assert {r["trace_id"] for r in rows} == {run["run_id"]}
     assert set(seq) <= EVENT_KINDS
-    # Reads and the LLM call belong to M1; route, commit and write belong to C4.
+    # Reads and the LLM call belong to M1; supervisor, commit and write belong to C4.
     assert {r["actor"] for r in rows if r["kind"] in ("read", "llm_call")} == {AGENT_ID}
     assert {r["actor"] for r in rows if r["kind"] in ("run_start", "commit_check", "write", "run_end")} == {"C4"}
-    route = next(r for r in rows if r["kind"] == "decision" and r["name"] == "route")
-    assert route["payload"]["route"] == [AGENT_ID]
+    route = next(r for r in rows if r["kind"] == "decision" and r["name"] == "supervisor")
+    assert route["payload"]["choice"] == AGENT_ID and route["payload"]["by"] == "rule"
     # Every write to Pixxi in the ledger has a matching write event.
     assert len(p.store.writes()) == seq.count("write") == 1
 

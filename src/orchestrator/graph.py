@@ -1,23 +1,32 @@
-"""C4 Orchestrator, fixed-route version (build step 4).
+"""C4 Orchestrator: supervisor version (gap 3; design v4.4, D3).
 
-A LangGraph StateGraph with three nodes:
+A LangGraph StateGraph:
 
-    route  ->  run_agents  ->  commit  ->  END
-      \\-> END (no route for this event)
+    start -> supervisor <-> run_agent
+               |
+               +-> commit -> END        (finish after at least one agent ran)
+               +-> END                  (finish with nothing run, or no option for this event)
 
-- route:      looks up the event in FIXED_ROUTES. Gap 3 replaces this table with the
-              supervisor LLM (D3: the LLM chooses, code enforces the rules).
-- run_agents: runs each routed agent or module (M1) and collects its AgentResult. An agent error stops the
-              run before anything is written.
+- start:      finds the agents that may run on this event at all (src/orchestrator/policy.py).
+              None -> outcome "no_route", nothing is read and no LLM is called.
+- supervisor: picks the next step. Code first applies the hard rules: it removes every option
+              a rule forbids, runs an agent first where a rule says so (M1 for a new lead), and
+              finishes when nothing is allowed or the step limit is reached. Only when there is
+              a real choice does the supervisor LLM choose, among the allowed options or
+              "finish". Code checks the answer: anything not allowed is refused and the run
+              finishes. If the LLM fails, it is retried once, then the supervisor abstains.
+- run_agent:  runs the chosen agent or module with traced tools. An agent error stops the run
+              before anything is written.
 - commit:     the single audited exit point. Code checks every note and reminder (right lead,
-              right agent, AI-tagged) and posts it through the write client (C8). Agents never
-              write to Pixxi themselves.
+              right agent, AI-tagged) and posts it through the traced write client (C8).
 
-Observability (C9): every run gets one Tracer (trace id = run_id). Agents and modules only
-receive traced read tools and a traced LLM service; the commit node writes through the traced
-write client. The route decision, each agent's result (decision or abstain), each commit
-check, each write and each error become rows in `trace_events`. If a trace event cannot be
-stored, the run stops with outcome "error" (an unlogged action is not allowed).
+Short-term memory is the run state (lead facts, agents done, their results). Each agent runs
+at most once per run.
+
+Observability (C9): one Tracer per run (trace id = run_id). Every supervisor decision (with the
+options, the blocked agents and why, the choice, who chose: rule, llm or fallback), every
+agent result (decision or abstain), commit check, write and error is a row in `trace_events`.
+If a trace event cannot be stored, the run stops with outcome "error".
 
 Every run also appends one row to eval/runs/orchestrator_runs.jsonl.
 """
@@ -27,27 +36,45 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
 
 from src.agents.base import AgentResult
 from src.audit.note import AgentNote
 from src.audit.store import MiddlewareStore
 from src.ingest.webhook_receiver import WebhookEvent
-from src.observability import TraceError, Tracer, TracedLLMService, TracedReadTools, TracedWriteClient
+from src.llm.service import LLMBudgetError, LLMError, LLMService, load_prompt
+from src.observability import (
+    ORCHESTRATOR,
+    ActorTracer,
+    TraceError,
+    Tracer,
+    TracedLLMService,
+    TracedReadTools,
+    TracedWriteClient,
+)
+from src.orchestrator.policy import POLICY, AgentSpec, RunFacts, candidates, eligible
 from src.orchestrator.state import LeadState
 from src.pixxi.read_tools import ReadTools
 from src.pixxi.write_client import WriteClient
 
 log = logging.getLogger("pixxi.orchestrator")
 
-# Event -> agents to run, in order. Fixed route for step 4.
-FIXED_ROUTES: dict[str, list[str]] = {
-    "ADD_LEADS": ["m1_profile_bootstrap"],  # M1 first for a new lead
-}
+SUPERVISOR_PROMPT = "c4_supervisor_v1"  # file in src/llm/prompts/
+MAX_STEPS = 4  # agent runs per orchestrator run (design v4.4: step limit 4)
+FINISH = "finish"
+
+
+class SupervisorChoice(BaseModel):
+    """What the supervisor LLM returns (structured output)."""
+
+    next: str = Field(description='One allowed agent id, or "finish"')
+    reason: str = Field(description="One or two short sentences naming the facts used")
 
 
 class RunState(TypedDict, total=False):
@@ -56,7 +83,10 @@ class RunState(TypedDict, total=False):
     event: str
     lead_id: int | None
     lead: LeadState
-    route: list[str]
+    options: list[str]  # agents that may run on this event at all
+    route: list[str]  # agents run so far, in order
+    next: str | None  # the supervisor's choice for the next step
+    finish_reason: str
     results: dict[str, dict]  # agent_id -> AgentResult (as dict)
     notes_posted: int
     reminders_posted: int
@@ -73,6 +103,22 @@ def new_run_id(event: str, lead_id: int | None) -> str:
     return f"{event.lower()}-{lead_id}-{stamp}-{uuid.uuid4().hex[:6]}"
 
 
+@dataclass
+class _RunContext:
+    """Objects one run needs that do not belong in the graph state."""
+
+    tracer: Tracer
+    c4: ActorTracer  # C4's own reads and supervisor LLM calls
+    facts: RunFacts
+
+
+def _result_summary(raw: dict) -> dict:
+    """An agent's result as the supervisor sees it: summaries and status strings only."""
+    result = AgentResult.model_validate(raw)
+    return {"notes": [n.summary for n in result.notes], "reminders": len(result.reminders),
+            "status": [v for v in result.state_updates.values() if isinstance(v, str)]}
+
+
 class Orchestrator:
     def __init__(
         self,
@@ -80,82 +126,149 @@ class Orchestrator:
         write_client: WriteClient,
         agents: dict[str, Any],
         run_log: Path | None = None,
-        routes: dict[str, list[str]] | None = None,
         store: MiddlewareStore | None = None,
+        supervisor_llm: LLMService | None = None,
+        policy: dict[str, AgentSpec] | None = None,
+        max_steps: int = MAX_STEPS,
     ):
         self.tools = read_tools
         self.writer = write_client
-        self.store = store or write_client.store  # C5: where C9 stores the trace
-        self._tracers: dict[str, Tracer] = {}
         self.agents = agents
-        self.routes = routes or FIXED_ROUTES
+        self.store = store or write_client.store  # C5: where C9 stores the trace
+        self.supervisor_llm = supervisor_llm
+        self.policy = policy or POLICY
+        unknown = set(agents) - set(self.policy)
+        if unknown:
+            raise ValueError(f"agents without a policy spec: {sorted(unknown)}")
+        self.max_steps = max_steps
+        self.prompt = load_prompt(SUPERVISOR_PROMPT)
         self.run_log = run_log
         self.runs: list[RunState] = []
+        self._ctx: dict[str, _RunContext] = {}
         self.graph = self._build()
 
     # -- graph ------------------------------------------------------------------
     def _build(self):
         g = StateGraph(RunState)
-        g.add_node("route", self._route)
-        g.add_node("run_agents", self._run_agents)
+        g.add_node("start", self._start)
+        g.add_node("supervisor", self._supervisor)
+        g.add_node("run_agent", self._run_agent)
         g.add_node("commit", self._commit)
-        g.add_edge(START, "route")
-        g.add_conditional_edges("route", lambda s: "run_agents" if s.get("route") else END)
-        g.add_conditional_edges("run_agents", lambda s: END if s.get("outcome") == "error" else "commit")
+        g.add_edge(START, "start")
+        g.add_conditional_edges("start", lambda s: "supervisor" if s.get("options") else END)
+        g.add_conditional_edges("supervisor", self._after_supervisor)
+        g.add_conditional_edges("run_agent", lambda s: END if s.get("outcome") == "error" else "supervisor")
         g.add_edge("commit", END)
         return g.compile()
 
-    def _tracer(self, state: RunState) -> Tracer:
-        return self._tracers[state["run_id"]]
+    @staticmethod
+    def _after_supervisor(state: RunState) -> str:
+        if state.get("next"):
+            return "run_agent"
+        return "commit" if state.get("route") else END
 
-    def _route(self, state: RunState) -> dict:
-        tracer = self._tracer(state)
-        route = [a for a in self.routes.get(state["event"], []) if a in self.agents]
-        if not route or state.get("lead_id") is None:
-            detail = f"no fixed route for {state['event']} yet" if not route else "event has no lead id"
-            tracer.emit("decision", name="route", payload={"event": state["event"], "route": [], "reason": detail})
-            return {"route": [], "outcome": "no_route", "detail": detail}
-        tracer.emit("decision", name="route", payload={"event": state["event"], "route": route,
-                                                       "reason": "fixed route"})
-        return {"route": route}
+    def _start(self, state: RunState) -> dict:
+        ctx = self._ctx[state["run_id"]]
+        options = candidates(state["event"], set(self.agents), self.policy)
+        if not options or state.get("lead_id") is None:
+            detail = f"no agent runs on {state['event']}" if not options else "event has no lead id"
+            ctx.tracer.emit("decision", name="supervisor",
+                            payload={"options": [], "choice": FINISH, "by": "rule", "reason": detail})
+            return {"options": [], "outcome": "no_route", "detail": detail}
+        lead: LeadState = {"lead_id": state["lead_id"], "trigger": state["event"]}
+        return {"options": options, "lead": lead, "route": [], "results": {}}
 
-    def _run_agents(self, state: RunState) -> dict:
-        lead: LeadState = dict(state.get("lead") or {"lead_id": state["lead_id"], "trigger": state["event"]})
-        results: dict[str, dict] = {}
-        tracer = self._tracer(state)
-        for agent_id in state["route"]:
-            agent = self.agents[agent_id]
-            actor = tracer.for_actor(agent_id)
-            # Agents and modules only ever get the traced tools (C9), never the raw ones.
-            tools = TracedReadTools(self.tools, actor)
-            llm = TracedLLMService(agent.llm, actor) if getattr(agent, "llm", None) is not None else None
+    def _supervisor(self, state: RunState) -> dict:
+        ctx = self._ctx[state["run_id"]]
+        ctx.facts.lead = state["lead"]
+        done = state["route"]
+        allowed, blocked = eligible(ctx.facts, state["options"], done, self.policy)
+        payload: dict[str, Any] = {"options": allowed, "blocked": blocked, "done": done}
+
+        forced = [a for a in allowed if state["event"] in self.policy[a].first_for]
+        if len(done) >= self.max_steps:
+            choice, by, reason = FINISH, "rule", f"step limit of {self.max_steps} reached"
+        elif forced:
+            choice, by, reason = forced[0], "rule", f"{forced[0]} runs first on {state['event']}"
+        elif not allowed:
+            choice, by, reason = FINISH, "rule", "no allowed option left"
+        elif self.supervisor_llm is None:
+            choice, by, reason = allowed[0], "fallback", "no supervisor LLM configured: first allowed option"
+        else:
+            choice, by, reason = self._ask_supervisor(state, ctx, allowed, blocked)
+
+        ctx.tracer.emit("decision", name="supervisor", payload={**payload, "choice": choice, "by": by,
+                                                                 "reason": reason})
+        if choice == FINISH:
+            return {"next": None, "finish_reason": reason}
+        return {"next": choice}
+
+    def _ask_supervisor(self, state: RunState, ctx: _RunContext, allowed: list[str],
+                        blocked: dict[str, str]) -> tuple[str, str, str]:
+        """One structured LLM call; one retry on an LLM error, then abstain (finish)."""
+        llm = TracedLLMService(self.supervisor_llm, ctx.c4)
+        requests = [r for raw in state["results"].values() for r in AgentResult.model_validate(raw).requests]
+        variables = {
+            "lead": ctx.facts.summary(),
+            "options": {a: self.policy[a].description for a in allowed},
+            "blocked": blocked or "none",
+            "done": {a: _result_summary(r) for a, r in state["results"].items()} or "nothing yet",
+            "requests": requests or "none",
+        }
+        error = ""
+        for _attempt in range(2):
             try:
-                result: AgentResult = agent.run(lead, tools, run_id=state["run_id"],
-                                                scenario_id=state.get("scenario_id"), llm=llm)
-            except TraceError:
-                raise
-            except Exception as exc:  # stop the run; nothing is written
-                log.exception("agent %s failed on lead %s", agent_id, state["lead_id"])
-                actor.emit("error", name="run", error=f"{type(exc).__name__}: {exc}",
-                           payload={"stopped": "run stops before any write"})
-                return {"results": results, "lead": lead, "outcome": "error",
-                        "detail": f"{agent_id}: {type(exc).__name__}: {exc}"}
-            results[agent_id] = result.model_dump(mode="json", by_alias=True)
-            lead.update(result.state_updates)
-            summary = {"notes": [n.summary for n in result.notes],
-                       "reminders": [r.marked_title for r in result.reminders],
-                       "state_updates": result.state_updates, "requests": result.requests}
-            if result.notes or result.reminders:
-                actor.emit("decision", name="result", step=actor.step + 1, payload=summary)
-            else:
-                reasons = [v for v in result.state_updates.values() if isinstance(v, str)]
-                actor.emit("abstain", name="result", step=actor.step + 1,
-                           payload={**summary, "reason": "; ".join(reasons) or "no proposal"})
-        return {"results": results, "lead": lead}
+                answer, _ = llm.structured(self.prompt, variables, SupervisorChoice, run_id=state["run_id"],
+                                           agent_id=ORCHESTRATOR, scenario_id=state.get("scenario_id"))
+            except LLMBudgetError as exc:  # no retry: the limit will not change
+                return FINISH, "abstain", f"supervisor LLM not available: {exc}"
+            except LLMError as exc:
+                error = str(exc)
+                continue
+            choice = answer.next.strip()
+            if choice == FINISH or choice in allowed:
+                return choice, "llm", answer.reason.strip()
+            return FINISH, "refused", f"supervisor chose {choice!r}, which is not allowed now; run finishes"
+        return FINISH, "abstain", f"supervisor LLM failed twice: {error}"
+
+    def _run_agent(self, state: RunState) -> dict:
+        ctx = self._ctx[state["run_id"]]
+        agent_id = state["next"]
+        lead: LeadState = dict(state["lead"])
+        results = dict(state["results"])
+        route = [*state["route"], agent_id]
+        agent = self.agents[agent_id]
+        actor = ctx.tracer.for_actor(agent_id)
+        # Agents and modules only ever get the traced tools (C9), never the raw ones.
+        tools = TracedReadTools(self.tools, actor)
+        llm = TracedLLMService(agent.llm, actor) if getattr(agent, "llm", None) is not None else None
+        try:
+            result: AgentResult = agent.run(lead, tools, run_id=state["run_id"],
+                                            scenario_id=state.get("scenario_id"), llm=llm)
+        except TraceError:
+            raise
+        except Exception as exc:  # stop the run; nothing is written
+            log.exception("agent %s failed on lead %s", agent_id, state["lead_id"])
+            actor.emit("error", name="run", error=f"{type(exc).__name__}: {exc}",
+                       payload={"stopped": "run stops before any write"})
+            return {"route": route, "next": None, "outcome": "error",
+                    "detail": f"{agent_id}: {type(exc).__name__}: {exc}"}
+        results[agent_id] = result.model_dump(mode="json", by_alias=True)
+        lead.update(result.state_updates)
+        summary = {"notes": [n.summary for n in result.notes],
+                   "reminders": [r.marked_title for r in result.reminders],
+                   "state_updates": result.state_updates, "requests": result.requests}
+        if result.notes or result.reminders:
+            actor.emit("decision", name="result", step=actor.step + 1, payload=summary)
+        else:
+            reasons = [v for v in result.state_updates.values() if isinstance(v, str)]
+            actor.emit("abstain", name="result", step=actor.step + 1,
+                       payload={**summary, "reason": "; ".join(reasons) or "no proposal"})
+        return {"route": route, "results": results, "lead": lead, "next": None}
 
     def _commit(self, state: RunState) -> dict:
         lead_id = state["lead_id"]
-        tracer = self._tracer(state)
+        tracer = self._ctx[state["run_id"]].tracer
         to_post: list[tuple[str, Any]] = []
         for agent_id, raw in state.get("results", {}).items():
             result = AgentResult.model_validate(raw)
@@ -183,7 +296,8 @@ class Orchestrator:
         outcome = "completed" if notes or reminders else "skipped"
         detail = "; ".join(str(v) for v in (state.get("lead") or {}).values() if isinstance(v, str)
                            and v.startswith(("skipped", "bootstrapped")))
-        return {"notes_posted": notes, "reminders_posted": reminders, "outcome": outcome, "detail": detail}
+        return {"notes_posted": notes, "reminders_posted": reminders, "outcome": outcome,
+                "detail": detail or state.get("finish_reason", "")}
 
     @staticmethod
     def _check(item_agent: str, item_lead: int, agent_id: str, lead_id: int) -> None:
@@ -197,13 +311,17 @@ class Orchestrator:
         """Webhook receiver handler: run the graph for one accepted event."""
         run_id = new_run_id(event.event, event.lead_id)
         initial: RunState = {"run_id": run_id, "scenario_id": scenario_id, "event": event.event,
-                             "lead_id": event.lead_id, "notes_posted": 0, "reminders_posted": 0}
+                             "lead_id": event.lead_id, "route": [], "notes_posted": 0, "reminders_posted": 0}
         tracer = Tracer(self.store, run_id, lead_id=event.lead_id, scenario_id=scenario_id)
-        self._tracers[run_id] = tracer
+        c4 = tracer.for_actor(ORCHESTRATOR)
+        lead = {"lead_id": event.lead_id, "trigger": event.event}
+        self._ctx[run_id] = _RunContext(tracer, c4, RunFacts(event.event, lead, TracedReadTools(self.tools, c4)))
         trace_failed = False
         try:
             tracer.emit("run_start", name=event.event, payload={"event": event.event, "lead_id": event.lead_id})
             final: RunState = self.graph.invoke(initial)
+            if final.get("outcome") is None:  # supervisor finished before any agent ran
+                final = {**final, "outcome": "skipped", "detail": final.get("finish_reason", "")}
         except CommitRuleError as exc:
             final = {**initial, "outcome": "error", "detail": f"commit refused: {exc}"}
         except TraceError as exc:  # logging failed: the run stops and the failure is reported
@@ -211,11 +329,11 @@ class Orchestrator:
             final = {**initial, "outcome": "error", "detail": f"trace failed: {exc}"}
             trace_failed = True
         finally:
-            self._tracers.pop(run_id, None)
+            self._ctx.pop(run_id, None)
         if not trace_failed:
             try:
                 tracer.emit("run_end", name=final.get("outcome"),
-                            payload={k: final.get(k) for k in ("outcome", "detail", "notes_posted",
+                            payload={k: final.get(k) for k in ("outcome", "detail", "route", "notes_posted",
                                                                "reminders_posted")})
             except TraceError as exc:
                 final = {**final, "outcome": "error", "detail": f"trace failed: {exc}"}

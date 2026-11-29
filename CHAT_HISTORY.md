@@ -26,9 +26,10 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | 1. Renames (old Agent 1 Intake → M1, agents 1–4) | ✅ Done 29 Nov |
 | 14. Stale docs (README architecture, decisions.md, this file) | ✅ Done 29 Nov |
 | 2. C9 observability skeleton (tracer, `trace_events`, traced wrappers, export) | ✅ Done 29 Nov (not committed yet; the user commits) |
-| 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 120 offline tests + 1 live |
-| **3. Supervisor orchestrator (LLM picks next step, code enforces rules, tracer passed in)** | **⏭ NEXT** |
-| 4–13 | Not started (loop base, Agents 1–4, M2, scheduler, batches, harness, Trace page) |
+| 3. Supervisor orchestrator (rules in `policy.py`, LLM chooses among allowed options) | ✅ Done 29 Nov (not committed yet; the user commits) |
+| 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 140 offline tests + 1 live |
+| **4. Agent loop base (read, reason, check, act or abstain; step limit 4; one retry)** | **⏭ NEXT** |
+| 5–13 | Not started (Agents 1–4, M2, scheduler, batches, harness, Trace page) |
 
 ## 3. Decisions made by the user (do not re-ask)
 
@@ -62,7 +63,8 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `src/llm/service.py` | C7 `LLMService`: provider from config, structured output (pydantic via function calling), spend guard, logs every call to `eval/runs/llm_calls.jsonl` (tokens, cost, latency, prompt version) |
 | `src/llm/prompts/` | Versioned prompt files, never edited once used: `agent_1_intake_v1.md`, `agent_1_intake_v2.md` (both superseded), `m1_profile_bootstrap_v1.md` (current, same text as intake v2) |
 | `src/modules/profile_bootstrap.py` | **M1 Profile bootstrap** (was `src/agents/intake.py`, Agent 1 Intake; renamed 29 Nov): code computes portal facts, listing price-vs-budget check (±10 %), missing fields; LLM returns `IntakeHypothesis`; returns one note whose `action_items` are questions for the real estate agent. Skips leads it already bootstrapped (also under the old id `agent_1_intake`). The LLM never sees name/contact/nationality/gender |
-| `src/orchestrator/graph.py` | C4 fixed route (`ADD_LEADS` → M1; the supervisor replaces it in gap 3). Creates one tracer per run and passes traced tools/LLM to agents (`run(..., llm=)`); a trace failure stops the run as LangGraph: route → run_agents → commit. Commit checks lead/agent of every write; an error writes nothing. Logs `eval/runs/orchestrator_runs.jsonl` |
+| `src/orchestrator/graph.py` | C4 **supervisor** loop (start → supervisor ⇄ run_agent → commit). Code applies the rules first; the supervisor LLM (`c4_supervisor_v1.md`, `SupervisorChoice`) is asked only when there is a real choice; invalid answers refused; one retry then abstain. One tracer per run, traced tools/LLM to agents (`run(..., llm=)`); a trace failure stops the run |
+| `src/orchestrator/policy.py` | C4 rules in code: `POLICY` (`AgentSpec` per agent/module: events, preconditions, `first_for`), `RunFacts` (lazy facts via C4's traced reads), `candidates`, `eligible`. New agents need a spec here or the orchestrator refuses them | as LangGraph: route → run_agents → commit. Commit checks lead/agent of every write; an error writes nothing. Logs `eval/runs/orchestrator_runs.jsonl` |
 | `src/main.py` | `create_app()` = receiver wired to the orchestrator (`uvicorn src.main:create_app --factory`) |
 | `mock_pixxi/app.py` + `fixtures/` | Mock Pixxi mirroring the spec; worst-case webhooks; forbidden PUT/DELETE calls recorded; `/mock/*` endpoints simulate humans; Authorize button on /docs. `MOCK_FIXTURES_DIR` (or `fixtures_dir=`) loads another dataset |
 | `data/synthetic/generate_seed.py` + `seed/` | Deterministic seed set: `leads.json` (11 existing), `arrivals.json` (5 new → ADD_LEADS), `listings.json` (14), `agents.json`, `ground_truth.json` |
@@ -72,7 +74,7 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `ui/dashboard.py`, `ui/data.py` | **Live Streamlit dashboard** (http://localhost:8501): metrics (leads, new in 24 h, AI notes, LLM calls/spend), leads table with Layer 1 status, lead detail with AI note cards and human notes, webhook feed (accepted/ignored + reason), orchestrator runs. Sidebar buttons (mock only): new lead arrives, agent logs a note, reset. `ui/data.py` holds the testable data functions |
 | `scripts/dev_up.ps1` | Starts mock (seed data) + receiver/orchestrator + subscriptions + dashboard in separate windows; refuses if ports 8001/8002/8501 are busy |
 | `pyproject.toml`, `uv.lock` | Pinned dependencies, pytest config (`live` marker deselected by default) |
-| `tests/` | 120 offline tests + 1 `live` test (`test_live_m1.py`); C9 tests in `test_observability.py`. `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator; `fakes.py` has `FakeChatModel` (scripted answers, records what the LLM was sent) |
+| `tests/` | 140 offline tests + 1 `live` test (`test_live_m1.py`); C9 tests in `test_observability.py`; supervisor tests in `test_supervisor.py`. `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator; `fakes.py` has `FakeChatModel` (scripted answers, records what the LLM was sent) |
 | `CLAUDE.md`, `docs/design/` | Instructions for the coding assistant and the v4.4 design pack (design, gap list, plan to 5 Dec, evaluation batches, drawio diagrams) |
 | `docs/` | `pixxi_openapi.yaml`, `api_findings.md`, `decisions.md` (incl. "Thesis text to update") |
 
@@ -123,7 +125,7 @@ uv run python -m scripts.subscribe_webhooks                                     
 
 ## 7. Open items / next steps
 
-1. **Next: gap 3**, the supervisor orchestrator (keep `_commit` as the single exit, keep the tracer wiring). Then gaps 4–13 in order (plan for 30 Nov: gaps 3, 4, 7, 5), following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
+1. **Next: gap 4**, the agent loop base in `src/agents/base.py` (read, reason, check, act or abstain; step limit 4; one retry). Then gap 7 (M2) and gap 5 (Agent 1), per the plan for 30 Nov, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
 1a. Gap 11 (three batches) replaces old step 5. **Ask the user** whether human notes are generated by template (free) or by the LLM (costs credit).
 2. M1 prompt (same text as intake v2) sometimes adds a generic filler question ("any specific amenities?"). Harmless; revisit if the evaluation shows it matters.
 3. ~~README §5 Python 3.11~~: fixed to 3.12 on 29 Nov.
@@ -167,3 +169,5 @@ uv run python -m scripts.subscribe_webhooks                                     
 - **Gap 14:** README §3 replaced with the pack section (+ terminology and note ids), §4 layout, §5 Python 3.12 and switchable LLM, §8 batch mix 25/30/20/25 and pointer to the gap list, fake-LLM rule; decisions.md rows for batch mix, renaming, fake LLM, and a thesis-text item for Table 3.4.
 - User committed gaps 1 and 14 (`762f6a9`). From now on **the user commits; Claude does not commit**.
 - **Gap 2 (C9 skeleton):** `trace_events` table in `src/audit/store.py`; `src/observability/` (`Tracer`, `ActorTracer`, traced wrappers, `export.py`); orchestrator creates one tracer per run, hands agents only traced tools and a traced LLM (`run(..., llm=)`), traces route, result (decision/abstain), commit checks, writes, errors, run start/end; trace failure stops the run before any write. 19 new tests in `tests/test_observability.py`; 120 offline tests pass. No LLM spend.
+- User committed gap 2 (`2b7ae59`).
+- **Gap 3 (supervisor):** `src/orchestrator/policy.py` (rules per agent/module, lazy `RunFacts`), new `src/orchestrator/graph.py` (supervisor loop; M1 first by rule; LLM asked only when there is a choice; refuse/retry/abstain/fallback; step limit 4; each agent once per run), prompt `c4_supervisor_v1.md`, `main.py` passes the LLM as `supervisor_llm`. 20 new tests in `tests/test_supervisor.py`; 140 offline tests pass. Cost per new lead unchanged (one M1 call) until more agents are registered. No LLM spend.

@@ -1,4 +1,4 @@
-"""Fixed-route orchestrator (step 4): routing, error handling and the commit rules. No LLM calls."""
+"""C4 orchestrator: routing outcomes, error handling and the commit rules. No real LLM calls."""
 
 from src.agents.base import AgentResult
 from src.audit.note import AgentNote
