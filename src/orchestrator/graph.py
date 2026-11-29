@@ -83,6 +83,7 @@ class RunState(TypedDict, total=False):
     scenario_id: str | None
     event: str
     lead_id: int | None
+    listing_id: int | None  # ADD_LISTINGS runs: the new listing (reverse match)
     lead: LeadState
     options: list[str]  # agents that may run on this event at all
     route: list[str]  # agents run so far, in order
@@ -131,8 +132,10 @@ class Orchestrator:
         supervisor_llm: LLMService | None = None,
         policy: dict[str, AgentSpec] | None = None,
         max_steps: int = MAX_STEPS,
+        budget_tolerance: float = 0.10,
     ):
         self.tools = read_tools
+        self.budget_tolerance = budget_tolerance  # for the ADD_LISTINGS fan-out (Section 3.12)
         self.writer = write_client
         self.agents = agents
         self.store = store or write_client.store  # C5: where C9 stores the trace
@@ -177,6 +180,8 @@ class Orchestrator:
                             payload={"options": [], "choice": FINISH, "by": "rule", "reason": detail})
             return {"options": [], "outcome": "no_route", "detail": detail}
         lead: LeadState = {"lead_id": state["lead_id"], "trigger": state["event"]}
+        if state.get("listing_id") is not None:
+            lead["listing_id"] = state["listing_id"]
         return {"options": options, "lead": lead, "route": [], "results": {}}
 
     def _supervisor(self, state: RunState) -> dict:
@@ -310,9 +315,13 @@ class Orchestrator:
     # -- entry points --------------------------------------------------------------
     def handle(self, event: WebhookEvent, scenario_id: str | None = None) -> RunState:
         """Webhook receiver handler: run the graph for one accepted event."""
+        if event.event == "ADD_LISTINGS" and event.lead_id is None:
+            return self.match_new_listing(event, scenario_id=scenario_id)
         run_id = new_run_id(event.event, event.lead_id)
         initial: RunState = {"run_id": run_id, "scenario_id": scenario_id, "event": event.event,
                              "lead_id": event.lead_id, "route": [], "notes_posted": 0, "reminders_posted": 0}
+        if event.event == "ADD_LISTINGS" and (event.payload or {}).get("id") is not None:
+            initial["listing_id"] = int(event.payload["id"])
         tracer = Tracer(self.store, run_id, lead_id=event.lead_id, scenario_id=scenario_id)
         c4 = tracer.for_actor(ORCHESTRATOR)
         lead = {"lead_id": event.lead_id, "trigger": event.event}
@@ -366,6 +375,53 @@ class Orchestrator:
                     payload={"runs": len(runs), "notes_posted": sum(r.get("notes_posted") or 0 for r in runs),
                              "errors": sum(1 for r in runs if r.get("outcome") == "error")})
         return runs
+
+    def match_new_listing(self, event: WebhookEvent, scenario_id: str | None = None) -> RunState:
+        """ADD_LISTINGS fan-out (reverse match): find the leads a new listing could suit, by code,
+        and start one ADD_LISTINGS run per lead, in which Agent 4 decides.
+
+        Candidate leads: ACTIVE, the listing type suits the lead (RENT for tenants, NEW/SELL for
+        buyers), and the price is within the budget tolerance of the lead's portal budget. The
+        fan-out is traced under its own trace id (actor C4).
+        """
+        from src.agents.recommendation import listing_types_for  # local: agents import the orchestrator state
+
+        listing_id = (event.payload or {}).get("id")
+        trace_id = new_run_id("ADD_LISTINGS", f"listing{listing_id}")
+        summary: RunState = {"run_id": trace_id, "scenario_id": scenario_id, "event": event.event, "lead_id": None,
+                             "listing_id": listing_id, "route": [], "notes_posted": 0, "reminders_posted": 0}
+        if listing_id is None or not candidates("ADD_LISTINGS", set(self.agents), self.policy):
+            return {**summary, "outcome": "no_route", "detail": "no listing id or no agent for ADD_LISTINGS"}
+        tracer = Tracer(self.store, trace_id, scenario_id=scenario_id)
+        c4 = tracer.for_actor(ORCHESTRATOR)
+        tracer.emit("run_start", name="ADD_LISTINGS",
+                    payload={"event": "ADD_LISTINGS", "listing_id": listing_id, "fan_out": True})
+        tools = TracedReadTools(self.tools, c4)
+        try:
+            listing = tools.get_listing(int(listing_id))
+        except Exception as exc:  # listing withdrawn before we looked
+            tracer.emit("error", name="get_listing", error=f"{type(exc).__name__}: {exc}")
+            tracer.emit("run_end", name="error", payload={"runs": 0, "fan_out": True})
+            return {**summary, "outcome": "error", "detail": f"listing {listing_id} not readable"}
+        tol, price = self.budget_tolerance, listing.price
+        matched = []
+        for lead in tools.iter_leads(status="ACTIVE"):
+            if price is None or lead.budget_max is None or (listing.listingType or "") not in listing_types_for(lead.clientType):
+                continue
+            if (lead.budget_min or 0) * (1 - tol) <= price <= lead.budget_max * (1 + tol):
+                matched.append(lead.id)
+        tracer.emit("decision", name="fan_out",
+                    payload={"listing_id": listing_id, "price_aed": price, "listing_type": listing.listingType,
+                             "tolerance": tol, "candidate_leads": matched,
+                             "reason": "ACTIVE leads whose budget (± tolerance) and type fit the listing"})
+        runs = [self.handle(WebhookEvent(event="ADD_LISTINGS", payload=event.payload, lead_id=lead_id),
+                            scenario_id=scenario_id) for lead_id in matched]
+        notes = sum(r.get("notes_posted") or 0 for r in runs)
+        tracer.emit("run_end", name="completed",
+                    payload={"runs": len(runs), "notes_posted": notes, "fan_out": True,
+                             "errors": sum(1 for r in runs if r.get("outcome") == "error")})
+        return {**summary, "outcome": "completed" if runs else "skipped", "notes_posted": notes,
+                "detail": f"{len(matched)} candidate lead(s), {notes} recommendation note(s)"}
 
     def _log(self, final: RunState) -> None:
         if self.run_log is None:

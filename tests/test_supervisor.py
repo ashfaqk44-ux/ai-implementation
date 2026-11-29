@@ -79,7 +79,9 @@ def test_rules_block_with_a_reason(read_tools):
     assert allowed == []
     assert "human-written note" in blocked[A1] and "Layer 1" in blocked[A2] and "Layer 2" in blocked[A4]
     facts = RunFacts("ADD_LEAD_NOTE", {"lead_id": 900002, "layer": 2}, read_tools)  # has a human note
-    assert eligible(facts, [A1, A2, A4], done=[A2])[0] == [A1, A4]  # done agents never run twice
+    allowed, blocked = eligible(facts, [A1, A2, A4], done=[A2])  # done agents never run twice
+    assert allowed == [A1] and "waits for agent_1_qualification" in blocked[A4]  # recommend after qualifying
+    assert eligible(facts, [A1, A2, A4], done=[A2, A1])[0] == [A4]
 
 
 def test_reverse_match_needs_only_layer1(read_tools):

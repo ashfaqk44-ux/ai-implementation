@@ -32,9 +32,10 @@ EVENTS = {
     "ADD_LEAD_NOTE": "Note logged by a real estate agent (ADD_LEAD_NOTE)",
     "UPDATE_LEADS": "Lead updated (UPDATE_LEADS)",
     "SCHEDULER": "Scheduled dormancy check (SCHEDULER)",
+    "ADD_LISTINGS": "New listing published (ADD_LISTINGS)",
 }
 SHORT_EVENTS = {"ADD_LEADS": "New lead", "ADD_LEAD_NOTE": "Note logged", "UPDATE_LEADS": "Lead updated",
-                "SCHEDULER": "Scheduled check"}
+                "SCHEDULER": "Scheduled check", "ADD_LISTINGS": "New listing"}
 READS = {
     "find_lead": "the lead", "list_leads": "the lead list", "iter_leads": "the lead list",
     "list_activity_logs": "the notes and activity log", "iter_activity_logs": "the notes and activity log",
@@ -168,7 +169,11 @@ def build_story(events: list[dict]) -> list[Step]:
         who = name(actor)
 
         if kind == "run_start":
-            if p.get("sweep"):
+            if p.get("fan_out"):
+                steps.append(Step(_time(e), "📨", "Pixxi", f"Pixxi webhook: New listing published (ADD_LISTINGS), "
+                                  f"listing {p.get('listing_id')}. The webhook receiver (C3) accepted it; the "
+                                  "orchestrator (C4) looks for leads it could suit.", status="info"))
+            elif p.get("sweep"):
                 steps.append(Step(_time(e), "⏰", "Scheduler (C1)",
                                   "Scheduler (C1) started a sweep of all active leads.", status="info"))
             else:
@@ -205,6 +210,13 @@ def build_story(events: list[dict]) -> list[Step]:
             if kind == "decision" and n == "supervisor":
                 text, status = _supervisor_text(p)
                 icon = "🧭"
+            elif kind == "decision" and n == "fan_out":
+                leads = p.get("candidate_leads") or []
+                price = f"AED {p['price_aed']:,.0f}" if p.get("price_aed") else "no price"
+                text = (f"Orchestrator (C4): {len(leads)} active lead(s) have a budget (±{(p.get('tolerance') or 0):.0%}) "
+                        f"and type that fit this {p.get('listing_type')} listing at {price} → one Agent 4 run per lead"
+                        + (f": {', '.join(map(str, leads))}." if leads else "."))
+                status, icon = "info", "🧭"
             elif kind == "decision" and n == "sweep":
                 text, status, icon = (f"Scheduler (C1): {p.get('active_leads')} active leads, one orchestrator run "
                                       "each.", "info", "⏰")
@@ -265,7 +277,10 @@ def build_story(events: list[dict]) -> list[Step]:
                 text = f"{who}: {e.get('name')} failed ({err.splitlines()[0][:120]})."
             steps.append(Step(_time(e), "⚠️", who, text, status="warn", detail={"error": err}))
         elif kind == "run_end":
-            if p.get("sweep") or "runs" in p:
+            if p.get("fan_out"):
+                steps.append(Step(_time(e), "🏁", "Orchestrator (C4)", f"Fan-out complete: {p.get('runs')} lead run(s), "
+                                  f"{p.get('notes_posted')} recommendation note(s) written.", status="info"))
+            elif p.get("sweep") or "runs" in p:
                 steps.append(Step(_time(e), "🏁", "Scheduler (C1)", f"Sweep complete: {p.get('runs')} lead runs, "
                                   f"{p.get('notes_posted')} note(s) written.", status="info"))
             else:
@@ -305,6 +320,9 @@ def build_flow(events: list[dict]) -> list[Node]:
     start = next((e for e in events if e["kind"] == "run_start"), None)
     if start is None:
         return []
+    if (start.get("payload") or {}).get("fan_out"):
+        return [Node("📨 Pixxi webhook", "done"), Node("🔔 C3 Webhook receiver", "done"),
+                Node("🧭 C4 Orchestrator: find fitting leads", "done"), Node("Agent 4: one run per lead", "done")]
     sweep = bool((start.get("payload") or {}).get("sweep"))
     timer = sweep or (start.get("payload") or {}).get("event") == "SCHEDULER"
     nodes = [Node("⏰ C1 Scheduler", "done")] if timer else [Node("📨 Pixxi webhook", "done"),
@@ -364,6 +382,7 @@ def run_label(run: dict) -> str:
     """One line for a run picker: time, event, lead."""
     t = (run.get("started") or "")[11:19]
     ev = SHORT_EVENTS.get(run.get("event"), run.get("event") or "?")
-    lead = f"lead {run['lead_id']}" if run.get("lead_id") is not None else "all leads"
+    lead = f"lead {run['lead_id']}" if run.get("lead_id") is not None else (
+        "listing fan-out" if run.get("event") == "ADD_LISTINGS" else "all leads")
     flag = " ⚠️" if run.get("errors") else ""
     return f"{t} UTC · {ev} · {lead}{flag}"

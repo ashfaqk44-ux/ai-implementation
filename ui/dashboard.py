@@ -39,6 +39,8 @@ from ui.data import (  # noqa: E402
     lead_row,
     llm_usage,
     load_arrivals,
+    load_seed_listings,
+    next_listing,
     new_in_last,
     next_arrival,
     read_jsonl_tail,
@@ -91,6 +93,18 @@ with st.sidebar:
                          "The run appears in the 'What's happening' tab within a few seconds.")
             except Exception as exc:
                 st.error(f"Could not create lead: {exc}")
+
+        st.caption("A new listing: C4 finds the leads whose budget fits, then Agent 4 judges each "
+                   "(about 1 LLM call per fitting lead).")
+        if st.button("🏢 New listing published", width="stretch", disabled=not pixxi_ok):
+            try:
+                count = st.session_state.get("listings_published", 0)
+                created = mock.new_listing(next_listing(load_seed_listings(), count))
+                st.session_state["listings_published"] = count + 1
+                st.toast(f"Listing {created['id']} published ({created.get('title')}, AED "
+                         f"{created.get('price') or 0:,.0f}). The run appears in 'What's happening'.")
+            except Exception as exc:
+                st.error(f"Could not publish listing: {exc}")
 
         # Only leads that exist in this Pixxi (the mock on PIXXI_BASE_URL) can be chosen. Leads made by
         # scripts/run_step4_demo.py live in that script's own temporary mock and are not here.
@@ -279,10 +293,11 @@ def live_leads() -> None:
                                     "the system never contacts the client")
                         st.info(n.ai.decision["draft"])
                     elif n.ai.action_items:
-                        st.markdown("**Please confirm with the client:**\n" +
-                                    "\n".join(f"- {q}" for q in n.ai.action_items))
+                        heading = (n.ai.action_heading or "Please confirm with the client:").rstrip(":")
+                        st.markdown(f"**{heading}:**\n" + "\n".join(f"- {q}" for q in n.ai.action_items))
                     shown = {"layer", "priority_tier", "contact_within_hours", "priority_source",
-                             "reassignment_suggested", "factors", "draft", "channel"}
+                             "reassignment_suggested", "factors", "draft", "channel", "recommendations",
+                             "budget_used", "relevance_rating"}
                     chips = [f"`{k}: {v}`" for k, v in n.ai.decision.items() if k not in shown]
                     check = (n.ai.input_signals or {}).get("listing_check", {}).get("result")
                     if check:

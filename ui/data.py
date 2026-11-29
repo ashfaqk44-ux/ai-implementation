@@ -29,6 +29,7 @@ from src.pixxi.read_tools import ReadTools
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SEED_ARRIVALS = PROJECT_ROOT / "data" / "synthetic" / "seed" / "arrivals.json"
+SEED_LISTINGS = PROJECT_ROOT / "data" / "synthetic" / "seed" / "listings.json"
 
 # Real Pixxi allows 2,000 requests/hour: keep the dashboard's polling well below that.
 MIN_REFRESH_SECONDS = {"mock": 2, "real": 15}
@@ -238,6 +239,23 @@ def next_arrival(arrivals: list[dict], existing: list[Lead], rng: random.Random 
     return lead
 
 
+def load_seed_listings(path: Path = SEED_LISTINGS) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def next_listing(templates: list[dict], published: int) -> dict:
+    """A new listing for the 'New listing published' button: a copy of a seed listing (taken in turn)
+    with a new reference and title, so leads that fit the original also fit the new one."""
+    if not templates:
+        raise ValueError("no seed listings found (run data/synthetic/generate_seed.py)")
+    base = copy.deepcopy(templates[published % len(templates)])
+    for key in ("id", "createTime", "updateTime"):
+        base.pop(key, None)
+    base["propertyId"] = f"NEW-{published + 1:04d}-{base.get('propertyId') or 'X'}"
+    base["title"] = f"New: {base.get('title') or 'listing'}"
+    return base
+
+
 class MockControl:
     """Calls to the mock's /mock/* endpoints (simulating humans). Refuses in real mode."""
 
@@ -250,6 +268,13 @@ class MockControl:
     def _check(self) -> None:
         if self.settings.pixxi_mode != "mock":
             raise RuntimeError("simulation is only available against the mock (PIXXI_MODE=mock)")
+
+    def new_listing(self, listing: dict) -> dict:
+        """Simulate a new listing being published (fires ADD_LISTINGS)."""
+        self._check()
+        r = self.client.post("/mock/listings", json=listing, headers=self.headers)
+        r.raise_for_status()
+        return r.json()
 
     def new_lead(self, lead: dict) -> dict:
         self._check()

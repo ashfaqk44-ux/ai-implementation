@@ -56,6 +56,21 @@ class RunFacts:
         return any((n := parse_message(log.message)) is not None and n.agent_id in BOOTSTRAP_IDS
                    for log in self._notes)
 
+    @property
+    def known_layer(self) -> int:
+        """Like `layer`, but also counts profiles from earlier runs (Agent 1 / M1 notes in Pixxi).
+        Reads the activity log, so only rules that need it use it."""
+        if self.layer >= 2:
+            return self.layer
+        return max(self.layer, self._logged_layer)
+
+    @cached_property
+    def _logged_layer(self) -> int:
+        from src.modules.profile_bootstrap import BOOTSTRAP_IDS
+
+        ids = {n.agent_id for log in self._notes if (n := parse_message(log.message)) is not None}
+        return 2 if "agent_1_qualification" in ids else (1 if ids & BOOTSTRAP_IDS else 0)
+
     def summary(self) -> dict[str, Any]:
         """What the supervisor is told about the lead: facts only, no personal data."""
         return {"event": self.event, "lead_id": self.lead.get("lead_id"), "layer": self.layer}
@@ -75,7 +90,7 @@ def needs_layer1(f: RunFacts) -> str | None:
 def needs_layer2_unless_new_listing(f: RunFacts) -> str | None:
     if f.event == "ADD_LISTINGS":
         return None  # reverse match: Layer 1 is enough
-    return None if f.layer >= 2 else "forward match needs a Layer 2 profile (Agent 1) first"
+    return None if f.known_layer >= 2 else "forward match needs a Layer 2 profile (Agent 1) first"
 
 
 @dataclass(frozen=True)
@@ -111,7 +126,10 @@ POLICY: dict[str, AgentSpec] = {s.agent_id: s for s in (
     AgentSpec("agent_4_recommendation",
               "Agent 4 Property recommendation: matches the lead to listings within the budget tolerance "
               "(forward), or a new listing to leads (reverse).",
-              events=frozenset({"ADD_LEAD_NOTE", "ADD_LISTINGS"}), rules=(needs_layer2_unless_new_listing,)),
+              # ADD_LISTINGS: C4 first finds the leads whose budget fits (fan-out), then one run per lead in
+              # which Agent 4 runs first by rule (that is what the run is for; no supervisor call).
+              events=frozenset({"ADD_LEAD_NOTE", "ADD_LISTINGS"}), rules=(needs_layer2_unless_new_listing,),
+              first_for=frozenset({"ADD_LISTINGS"}), after=("agent_1_qualification",)),
 )}
 
 

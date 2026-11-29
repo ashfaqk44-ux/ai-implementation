@@ -404,6 +404,18 @@ def create_app(
         return ok([s for s in state.subscriptions if event is None or s["event"] == event])
 
     # ===================== Mock-only controls (not Pixxi) =====================
+    @app.post("/mock/listings")
+    async def mock_new_listing(request: Request, background: BackgroundTasks):
+        """Simulate a new listing being published in Pixxi (fires ADD_LISTINGS with the listing)."""
+        body = await _json(request)
+        stamp = now_str()
+        listing = {"id": state.next_id(), "status": "ACTIVE", "createTime": stamp, "updateTime": stamp, **body}
+        if listing["id"] in state.listings:
+            return fail(409, "listing id already exists")
+        state.listings[listing["id"]] = listing
+        fire(background, "ADD_LISTINGS", listing)
+        return listing
+
     @app.post("/mock/leads")
     async def mock_new_lead(request: Request, background: BackgroundTasks):
         """Simulate a new lead arriving in Pixxi (portal, form, manual entry)."""
