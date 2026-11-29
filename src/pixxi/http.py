@@ -8,6 +8,7 @@ Implements what the official docs specify (docs/pixxi_openapi.yaml):
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import Any, Callable, Literal
 
@@ -50,6 +51,9 @@ class PixxiHttp:
         self._clock = clock
         self._sleep = sleep
         self._last_read: float | None = None
+        # Several threads share one client (webhook runs, the scheduler sweep): they take turns, so the
+        # minimum gap between reads holds across all of them.
+        self._read_lock = threading.Lock()
         self.calls: list[tuple[str, str]] = []  # (METHOD, path) for audit and tests
 
     # -- rate limiting -------------------------------------------------------
@@ -57,12 +61,13 @@ class PixxiHttp:
         interval = self.settings.pixxi_min_read_interval
         if interval <= 0:
             return
-        now = self._clock()
-        if self._last_read is not None:
-            wait = interval - (now - self._last_read)
-            if wait > 0:
-                self._sleep(wait)
-        self._last_read = self._clock()
+        with self._read_lock:
+            now = self._clock()
+            if self._last_read is not None:
+                wait = interval - (now - self._last_read)
+                if wait > 0:
+                    self._sleep(wait)
+            self._last_read = self._clock()
 
     # -- core request --------------------------------------------------------
     def request(

@@ -210,6 +210,10 @@ def build_story(events: list[dict]) -> list[Step]:
             if kind == "decision" and n == "supervisor":
                 text, status = _supervisor_text(p)
                 icon = "🧭"
+            elif kind == "decision" and n == "lead_lock":
+                text = (f"Orchestrator (C4): another run was working on this lead; this run waited "
+                        f"{p.get('waited_s')} s for it to finish (one run per lead at a time).")
+                status, icon = "info", "⏳"
             elif kind == "decision" and n == "fan_out":
                 leads = p.get("candidate_leads") or []
                 price = f"AED {p['price_aed']:,.0f}" if p.get("price_aed") else "no price"

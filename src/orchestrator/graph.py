@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -149,6 +151,10 @@ class Orchestrator:
         self.run_log = run_log
         self.runs: list[RunState] = []
         self._ctx: dict[str, _RunContext] = {}
+        # One run per lead at a time (runs for different leads stay parallel). Reentrant, so a run
+        # whose own write is delivered back in the same thread (in-process tests) does not deadlock.
+        self._lead_locks: dict[int, threading.RLock] = {}
+        self._lead_locks_guard = threading.Lock()
         self.graph = self._build()
 
     # -- graph ------------------------------------------------------------------
@@ -327,8 +333,18 @@ class Orchestrator:
         lead = {"lead_id": event.lead_id, "trigger": event.event}
         self._ctx[run_id] = _RunContext(tracer, c4, RunFacts(event.event, lead, TracedReadTools(self.tools, c4)))
         trace_failed = False
+        lead_lock = self._lead_lock(event.lead_id)
+        locked = False
         try:
             tracer.emit("run_start", name=event.event, payload={"event": event.event, "lead_id": event.lead_id})
+            if lead_lock is not None:
+                waited = time.perf_counter()
+                if not lead_lock.acquire(blocking=False):
+                    lead_lock.acquire()  # another run is working on this lead: wait for it to finish
+                    tracer.emit("decision", name="lead_lock",
+                                payload={"waited_s": round(time.perf_counter() - waited, 2),
+                                         "reason": "another run was working on this lead; waited for it to finish"})
+                locked = True
             final: RunState = self.graph.invoke(initial)
             if final.get("outcome") is None:  # supervisor finished before any agent ran
                 final = {**final, "outcome": "skipped", "detail": final.get("finish_reason", "")}
@@ -339,6 +355,8 @@ class Orchestrator:
             final = {**initial, "outcome": "error", "detail": f"trace failed: {exc}"}
             trace_failed = True
         finally:
+            if locked:
+                lead_lock.release()
             self._ctx.pop(run_id, None)
         if not trace_failed:
             try:
@@ -422,6 +440,12 @@ class Orchestrator:
                              "errors": sum(1 for r in runs if r.get("outcome") == "error")})
         return {**summary, "outcome": "completed" if runs else "skipped", "notes_posted": notes,
                 "detail": f"{len(matched)} candidate lead(s), {notes} recommendation note(s)"}
+
+    def _lead_lock(self, lead_id: int | None) -> threading.RLock | None:
+        if lead_id is None:
+            return None
+        with self._lead_locks_guard:
+            return self._lead_locks.setdefault(int(lead_id), threading.RLock())
 
     def _log(self, final: RunState) -> None:
         if self.run_log is None:
