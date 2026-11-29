@@ -8,7 +8,8 @@ Every agent runs the same short loop, at most MAX_STEPS times:
                                          agent's menu    -> ok: act (build notes/reminders)
                                                          -> problems: tell the LLM, re-plan
 
-- perceive: the facts the agent always needs, read and computed by code.
+- perceive: the facts the agent always needs, read and computed by code. precheck may then
+            abstain at once when code already knows there is nothing to do (no LLM call).
 - reason:   the LLM sees the facts, what it has read so far, the read menu, earlier attempts
             and the steps left, and chooses: read one more thing, propose, or abstain.
             The agent therefore chooses what to read, and its path is not fixed in advance.
@@ -110,6 +111,11 @@ class BaseAgent(Generic[P]):
     def perceive(self, ctx: LoopContext) -> None:
         """Read and compute the facts the agent always needs into ctx.facts. Default: none."""
 
+    def precheck(self, ctx: LoopContext) -> str | None:
+        """After perceive: a reason to abstain without asking the LLM (for example, nothing new
+        since the last run), or None to continue. Default: continue."""
+        return None
+
     def prompt_variables(self, ctx: LoopContext) -> dict[str, Any]:
         """Variables for the agent's prompt. The default covers the loop placeholders:
         $facts, $observations, $read_menu, $history, $steps_left."""
@@ -131,6 +137,9 @@ class BaseAgent(Generic[P]):
         failed = self._retry(lambda: self.perceive(ctx), ctx, "perceive")
         if failed:
             return self._abstain(ctx, failed)
+        early = self.precheck(ctx)
+        if early:  # code already knows there is nothing to do: no LLM call
+            return self._abstain(ctx, early)
         while ctx.step < self.max_steps:
             ctx.step += 1
             decision: Any = None

@@ -13,6 +13,7 @@ import logging
 
 from fastapi import FastAPI
 
+from src.agents.qualification import QualificationAgent
 from src.modules.profile_bootstrap import ProfileBootstrap
 from src.audit.store import MiddlewareStore
 from src.config import Settings, get_settings
@@ -33,7 +34,10 @@ def build_orchestrator(
     read_tools = read_tools or ReadTools(settings)
     write_client = write_client or WriteClient(store=store, settings=settings)
     llm = llm or LLMService(settings)
-    agents = {ProfileBootstrap.agent_id: ProfileBootstrap(llm, settings)}
+    agents = {
+        ProfileBootstrap.agent_id: ProfileBootstrap(llm, settings),  # M1
+        QualificationAgent.agent_id: QualificationAgent(llm, settings),  # Agent 1
+    }
     return Orchestrator(read_tools, write_client, agents,
                         run_log=settings.eval_runs_dir / "orchestrator_runs.jsonl", store=store,
                         supervisor_llm=llm)

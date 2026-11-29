@@ -82,12 +82,13 @@ with st.sidebar:
 
         with st.form("human_note", clear_on_submit=True):
             st.write("📝 Real estate agent logs a note")
+            st.caption("The supervisor may run Agent 1 (qualification) on it: about 2 LLM calls (≈ $0.002).")
             note_lead = st.number_input("Lead id", value=int(st.session_state.get("selected_lead") or 0), step=1)
             note_text = st.text_area("Note", placeholder="Called client: budget firm at 1.5M, wants handover in 2027, mortgage pre-approved.")
             if st.form_submit_button("Log note", disabled=not pixxi_ok) and note_text.strip():
                 try:
                     mock.human_note(int(note_lead), note_text.strip())
-                    st.toast(f"Note logged on lead {int(note_lead)}.")
+                    st.toast(f"Note logged on lead {int(note_lead)}. Agent 1's Layer 2 profile appears in a few seconds.")
                 except Exception as exc:
                     st.error(f"Could not log note: {exc}")
 
