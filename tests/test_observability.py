@@ -144,8 +144,12 @@ def test_traced_write_records_the_write(write_client, store):
 
 # -- orchestrator wiring -----------------------------------------------------------------
 
+FINISH_ANSWER = {"next": "finish", "reason": "Score later."}  # the supervisor's answer after M1
+
+
 def fake_pipeline(make_pipeline, settings, *answers):
-    return make_pipeline(llm=LLMService(settings, chat_model=FakeChatModel(*(answers or (HYPOTHESIS,))),
+    """Full app pipeline with a fake LLM: M1's answer, then the supervisor finishes (no Agent 2)."""
+    return make_pipeline(llm=LLMService(settings, chat_model=FakeChatModel(*(answers or (HYPOTHESIS, FINISH_ANSWER))),
                                         log_path=None))
 
 
@@ -163,7 +167,10 @@ def test_a_run_is_traced_end_to_end(make_pipeline, settings):
     assert {r["trace_id"] for r in rows} == {run["run_id"]}
     assert set(seq) <= EVENT_KINDS
     # Reads and the LLM call belong to M1; supervisor, commit and write belong to C4.
-    assert {r["actor"] for r in rows if r["kind"] in ("read", "llm_call")} == {AGENT_ID}
+    # M1 reads the lead; C4 reads the activity log to check Agent 2's rule (needs a Layer 1 profile).
+    assert {r["actor"] for r in rows if r["kind"] == "read"} == {AGENT_ID, "C4"}
+    # M1's LLM call belongs to M1; the supervisor's choice (Agent 2 or finish) belongs to C4.
+    assert [r["actor"] for r in rows if r["kind"] == "llm_call"] == [AGENT_ID, "C4"]
     assert {r["actor"] for r in rows if r["kind"] in ("run_start", "commit_check", "write", "run_end")} == {"C4"}
     route = next(r for r in rows if r["kind"] == "decision" and r["name"] == "supervisor")
     assert route["payload"]["choice"] == AGENT_ID and route["payload"]["by"] == "rule"
@@ -178,7 +185,10 @@ def test_repeated_event_is_traced_as_abstain(make_pipeline, settings):
     rows = p.store.trace_events(again["run_id"])
     abstain = next(r for r in rows if r["kind"] == "abstain")
     assert abstain["actor"] == AGENT_ID and "already has a Layer 1 note" in abstain["payload"]["reason"]
-    assert "llm_call" not in kinds(rows) and "write" not in kinds(rows)
+    # M1 skips without an LLM call and nothing is written. (The supervisor may still ask whether
+    # Agent 2 should score the lead, because a Layer 1 note now exists.)
+    assert not [r for r in rows if r["kind"] == "llm_call" and r["actor"] == AGENT_ID]
+    assert "write" not in kinds(rows)
 
 
 def test_no_route_is_traced(make_pipeline):
@@ -257,7 +267,7 @@ def test_export_run_as_json(make_pipeline, settings, tmp_path):
     p.mock.post("/mock/leads", json=arrival(910008))
     run_id = p.orchestrator.runs[0]["run_id"]
     data = export_run(p.store, run_id)
-    assert data["trace_id"] == run_id and data["llm_calls"] == 1 and data["errors"] == 0
+    assert data["trace_id"] == run_id and data["llm_calls"] == 2 and data["errors"] == 0
     assert data["actors"] == ["C4", AGENT_ID] and data["events"] == len(data["trace"])
     json.dumps(data)  # serialisable
 

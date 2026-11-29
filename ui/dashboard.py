@@ -25,6 +25,9 @@ from ui.data import (  # noqa: E402
     dashboard_settings,
     fetch_leads,
     has_layer1_note,
+    latest_priority,
+    priority_badge,
+    sort_urgent_first,
     lead_notes,
     lead_row,
     llm_usage,
@@ -69,7 +72,8 @@ with st.sidebar:
     if not is_mock:
         st.info("Simulation is only available against the mock.")
     else:
-        st.caption(f"Each new lead makes M1 (profile bootstrap) call the LLM once (≈ $0.0008 with {settings.llm_model}).")
+        st.caption(f"Each new lead: M1, the supervisor, and usually Agent 2 + M2 call the LLM "
+                   f"(about 4 calls, ≈ $0.003 with {settings.llm_model}).")
         if st.button("➕ New lead arrives", width="stretch", disabled=not pixxi_ok):
             try:
                 existing, _ = fetch_leads(tools, size=200)
@@ -80,17 +84,30 @@ with st.sidebar:
             except Exception as exc:
                 st.error(f"Could not create lead: {exc}")
 
+        # Only leads that exist in this Pixxi (the mock on PIXXI_BASE_URL) can be chosen. Leads made by
+        # scripts/run_step4_demo.py live in that script's own temporary mock and are not here.
+        try:
+            note_ids = [l.id for l in fetch_leads(tools, size=200)[0]] if pixxi_ok else []
+        except Exception:
+            note_ids = []
         with st.form("human_note", clear_on_submit=True):
             st.write("📝 Real estate agent logs a note")
-            st.caption("The supervisor may run Agent 1 (qualification) on it: about 2 LLM calls (≈ $0.002).")
-            note_lead = st.number_input("Lead id", value=int(st.session_state.get("selected_lead") or 0), step=1)
+            st.caption("Agent 1 (qualification), then Agent 2 (re-score + priority): about 5 LLM calls (≈ $0.004).")
+            wanted = st.session_state.get("selected_lead")
+            note_lead = st.selectbox("Lead", note_ids, index=note_ids.index(wanted) if wanted in note_ids else 0,
+                                     placeholder="No leads yet", disabled=not note_ids)
             note_text = st.text_area("Note", placeholder="Called client: budget firm at 1.5M, wants handover in 2027, mortgage pre-approved.")
-            if st.form_submit_button("Log note", disabled=not pixxi_ok) and note_text.strip():
+            if st.form_submit_button("Log note", disabled=not (pixxi_ok and note_ids)) and note_text.strip():
                 try:
                     mock.human_note(int(note_lead), note_text.strip())
-                    st.toast(f"Note logged on lead {int(note_lead)}. Agent 1's Layer 2 profile appears in a few seconds.")
+                    st.session_state["selected_lead"] = int(note_lead)
+                    st.toast(f"Note logged on lead {int(note_lead)}. Agent 1's Layer 2 profile and Agent 2's "
+                             "new score appear in a few seconds.")
                 except Exception as exc:
-                    st.error(f"Could not log note: {exc}")
+                    if "404" in str(exc):
+                        st.error(f"Lead {note_lead} is no longer in Pixxi (was the mock reset?). Pick another lead.")
+                    else:
+                        st.error(f"Could not log note: {exc}")
 
         if st.button("↺ Reset mock data", width="stretch", disabled=not pixxi_ok):
             mock.reset()
@@ -115,12 +132,15 @@ def live_leads() -> None:
 
     notes_cache: dict[int, list] = {}
     status: dict[int, bool | None] = {}
+    priorities: dict[int, dict | None] = {}
     for i, lead in enumerate(leads):
         if is_mock and i < STATUS_LEADS:  # the mock is local; on the real API this would cost reads
             notes_cache[lead.id] = lead_notes(tools, lead.id)
             status[lead.id] = has_layer1_note(notes_cache[lead.id])
+            priorities[lead.id] = latest_priority(notes_cache[lead.id])
         else:
             status[lead.id] = None
+            priorities[lead.id] = None
 
     usage = llm_usage(runs_dir / "llm_calls.jsonl")
     c = st.columns(5)
@@ -134,10 +154,16 @@ def live_leads() -> None:
 
     left, right = st.columns([3, 2], gap="large")
     with left:
-        st.subheader("Leads (newest first)")
-        st.dataframe([lead_row(l, status[l.id]) for l in leads], hide_index=True, width="stretch",
-                     height=min(38 * (len(leads) + 1), 560))
-        st.caption("✅ M1 wrote a Layer 1 note · ⏳ not yet" + (f" · status shown for the newest {STATUS_LEADS}" if is_mock else ""))
+        st.subheader("Leads")
+        urgent_first = st.toggle("Urgent first", value=True,
+                                 help="Sort by the M2 priority in Agent 2's newest score note, then newest first")
+        rows = [lead_row(l, status[l.id], priorities[l.id]) for l in leads]
+        if urgent_first:
+            rows = sort_urgent_first(rows, priorities)
+        st.dataframe(rows, hide_index=True, width="stretch", height=min(38 * (len(leads) + 1), 560))
+        st.caption("✅ M1 wrote a Layer 1 note · ⏳ not yet · Priority from M2 (via Agent 2): "
+                   "🔴 urgent · 🟡 standard · 🟢 low · — not scored yet"
+                   + (f" · shown for the newest {STATUS_LEADS}" if is_mock else ""))
 
     with right:
         st.subheader("Lead detail")
@@ -151,7 +177,7 @@ def live_leads() -> None:
                                format_func=lambda i: f"{i} · {next(l for l in leads if l.id == i).clientSource}")
         st.session_state["selected_lead"] = lead_id
         lead = next(l for l in leads if l.id == lead_id)
-        row = lead_row(lead, status.get(lead_id))
+        row = lead_row(lead, status.get(lead_id), priorities.get(lead_id))
         st.markdown(f"**{row['type']} · {row['source']}** · budget AED {row['budget (AED)']} · "
                     f"{row['bedrooms']} BR · {row['region'] or '—'}  \n"
                     f"Enquiry: {(lead.interested_property or {}).get('title') or '—'}  \n"
@@ -166,11 +192,20 @@ def live_leads() -> None:
                 with st.container(border=True):
                     st.markdown(f"🤖 **{n.ai.agent_id}** · {when}")
                     st.markdown(f"**{n.ai.summary}**")
+                    badge = priority_badge(n.ai.decision)
+                    if badge:
+                        st.markdown(badge)
                     st.write(n.ai.rationale)
+                    if n.ai.decision.get("factors"):
+                        st.markdown("**Factors:** " + " · ".join(
+                            f"{'▲' if f.get('effect') == 'raises' else '▼'} {f.get('factor')}"
+                            for f in n.ai.decision["factors"]))
                     if n.ai.action_items:
                         st.markdown("**Please confirm with the client:**\n" +
                                     "\n".join(f"- {q}" for q in n.ai.action_items))
-                    chips = [f"`{k}: {v}`" for k, v in n.ai.decision.items() if k != "layer"]
+                    shown = {"layer", "priority_tier", "contact_within_hours", "priority_source",
+                             "reassignment_suggested", "factors"}
+                    chips = [f"`{k}: {v}`" for k, v in n.ai.decision.items() if k not in shown]
                     check = (n.ai.input_signals or {}).get("listing_check", {}).get("result")
                     if check:
                         chips.append(f"`listing_check: {check}`")
@@ -209,7 +244,8 @@ def activity_feed() -> None:
                            "route": " → ".join(r.get("route") or []) or "—", "outcome": r.get("outcome"),
                            "notes": r.get("notes_posted"), "detail": r.get("detail")} for r in runs],
                          hide_index=True, width="stretch", height=360)
-            st.caption("Times in UTC. The supervisor runs M1 first for ADD_LEADS; events no built agent handles show no_route.")
+            st.caption("Times in UTC. A new lead: M1 first by rule, then the supervisor may run Agent 2 (score + M2 priority). "
+                       "A human note: Agent 1, then Agent 2. Events no built agent handles show no_route.")
 
 
 live_leads()

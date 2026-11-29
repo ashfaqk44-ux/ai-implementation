@@ -30,9 +30,10 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | 4. Agent loop base (`BaseAgent` in `src/agents/loop.py`) | ✅ Done 29 Nov (not committed yet; the user commits) |
 | 7. M2 Response prioritisation (`src/modules/prioritisation.py`) | ✅ Done 29 Nov (not committed yet; the user commits) |
 | 5. Agent 1 Qualification (`src/agents/qualification.py`) | ✅ Done 29 Nov (not committed yet; the user commits) |
-| 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 188 offline tests + 1 live |
-| **6. Agent 2 Scoring (calls M2) + priority in the dashboard (item 1b)** | **⏭ NEXT** |
-| 8–13 | Not started (Agents 3–4, scheduler, batches, harness, Trace page) |
+| 6. Agent 2 Scoring (`src/agents/scoring.py`, calls M2) + priority in the dashboard | ✅ Done 29 Nov (not committed yet; the user commits) |
+| 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 215 offline tests + 1 live |
+| **8. Agent 3 Re-engagement (dormant leads, draft for a human, calls M2)** | **⏭ NEXT** |
+| 9–13 | Not started (Agent 4, scheduler, batches, harness, Trace page) |
 
 ## 3. Decisions made by the user (do not re-ask)
 
@@ -69,6 +70,8 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `src/orchestrator/graph.py` | C4 **supervisor** loop (start → supervisor ⇄ run_agent → commit). Code applies the rules first; the supervisor LLM (`c4_supervisor_v1.md`, `SupervisorChoice`) is asked only when there is a real choice; invalid answers refused; one retry then abstain. One tracer per run, traced tools/LLM to agents (`run(..., llm=)`); a trace failure stops the run |
 | `src/modules/prioritisation.py` | **M2**: `priority_inputs` (code facts, no personal fields), `agent_workload`, `ResponsePrioritisation.assess(inputs, run_id=, llm=, tracer=)` → `PriorityResult` (`as_decision()`); `enforce_rules` keeps windows in `TIER_WINDOWS`; `M2_ENABLED=false` = baseline (24 h, no LLM). Prompt `m2_prioritisation_v1.md` |
 | `src/agents/qualification.py` | **Agent 1 Qualification** on `BaseAgent`: perceive (portal facts, Layer 1 profile, masked human notes), precheck (no new note → abstain, no LLM), read menu (contact/viewing logs, enquired listing, earlier profile), `QualificationProposal` (categories + evidence quotes), `check_profile` (quotes must appear in the notes, budget, RENT rules), note with `decision.layer = 2`. Prompt `agent_1_qualification_v1.md`. Registered in `src/main.py` |
+| `src/agents/scoring.py` | **Agent 2 Scoring** on `BaseAgent`: perceive (portal facts, Layer 1/2 profiles from state or notes, human recency), precheck (no Layer 1 / nothing new → abstain), read menu (listing, contact logs, workload, earlier score), `check_score` (range, factors, protected words, Layer 1/2 rules), act calls M2 → note with score + priority, `[AI]` reminder for urgent leads. Prompt `agent_2_scoring_v1.md` |
+| `src/agents/reads.py` | Read-menu items shared by agents: `contact_and_viewing_logs`, `enquired_listing` |
 | `src/audit/privacy.py` | `redact(text, names)`: masks e-mail, phone numbers and the client's name in free text before it goes to the LLM |
 | `src/agents/loop.py` | **`BaseAgent`** for Agents 1–4: perceive → up to 4 × (reason: read / propose / abstain) → check → act. Subclass sets `agent_id`, `Proposal`, `PROMPT_NAME`, `read_menu` (`ReadOption`), implements `perceive`, `check`, `act`. Prompt placeholders: `$facts $observations $read_menu $history $steps_left`. One retry, then abstain; traced as `decision`/`loop` |
 | `src/orchestrator/policy.py` | C4 rules in code: `POLICY` (`AgentSpec` per agent/module: events, preconditions, `first_for`), `RunFacts` (lazy facts via C4's traced reads), `candidates`, `eligible`. New agents need a spec here or the orchestrator refuses them | as LangGraph: route → run_agents → commit. Commit checks lead/agent of every write; an error writes nothing. Logs `eval/runs/orchestrator_runs.jsonl` |
@@ -77,11 +80,11 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `data/synthetic/generate_seed.py` + `seed/` | Deterministic seed set: `leads.json` (11 existing), `arrivals.json` (5 new → ADD_LEADS), `listings.json` (14), `agents.json`, `ground_truth.json` |
 | `scripts/subscribe_webhooks.py` | Registers receiver callback URLs with Pixxi/mock (`--list`, `--unsubscribe`) |
 | `scripts/check_llm.py` | One tiny LLM call to check the API key works |
-| `scripts/run_step4_demo.py` | In-process demo: seed mock + receiver + orchestrator + M1 with the real LLM; prints each note and the cost |
+| `scripts/run_step4_demo.py` | Pipeline demo with the real LLM in its OWN temporary mock (not the dashboard's): route, notes per agent, priority, reminders, calls per agent; `--note` adds a human note (Agent 1 + Agent 2) |
 | `ui/dashboard.py`, `ui/data.py` | **Live Streamlit dashboard** (http://localhost:8501): metrics (leads, new in 24 h, AI notes, LLM calls/spend), leads table with Layer 1 status, lead detail with AI note cards and human notes, webhook feed (accepted/ignored + reason), orchestrator runs. Sidebar buttons (mock only): new lead arrives, agent logs a note, reset. `ui/data.py` holds the testable data functions |
 | `scripts/dev_up.ps1` | Runs the offline tests (stops if any fail; `-SkipTests` skips them), then starts mock (seed data) + receiver/orchestrator + subscriptions + dashboard in separate windows; refuses if ports 8001/8002/8501 are busy |
 | `pyproject.toml`, `uv.lock` | Pinned dependencies, pytest config (`live` marker deselected by default) |
-| `tests/` | 140 offline tests + 1 `live` test (`test_live_m1.py`); C9 tests in `test_observability.py`; supervisor tests in `test_supervisor.py`; loop tests in `test_agent_loop.py` (demo agent, test prompt in `tests/prompts/`); M2 tests in `test_prioritisation.py`; Agent 1 tests in `test_qualification.py`. `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator; `fakes.py` has `FakeChatModel` (scripted answers, records what the LLM was sent) |
+| `tests/` | 140 offline tests + 1 `live` test (`test_live_m1.py`); C9 tests in `test_observability.py`; supervisor tests in `test_supervisor.py`; loop tests in `test_agent_loop.py` (demo agent, test prompt in `tests/prompts/`); M2 tests in `test_prioritisation.py`; Agent 1 tests in `test_qualification.py`; Agent 2 tests in `test_scoring.py`. `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator; `fakes.py` has `FakeChatModel` (scripted answers, records what the LLM was sent) |
 | `CLAUDE.md`, `docs/design/` | Instructions for the coding assistant and the v4.4 design pack (design, gap list, plan to 5 Dec, evaluation batches, drawio diagrams) |
 | `docs/` | `pixxi_openapi.yaml`, `api_findings.md`, `decisions.md` (incl. "Thesis text to update") |
 
@@ -92,7 +95,9 @@ uv sync                                         # create/update .venv from uv.lo
 uv run pytest -v                                # offline tests (free, no LLM)
 uv run pytest -m live -s                        # live test: 1 real LLM call (~$0.001)
 uv run python -m scripts.check_llm              # is the API key OK? (~13 tokens)
-uv run python -m scripts.run_step4_demo         # step 4 demo, 5 new leads (~$0.004); --limit 1 or --lead 910008
+uv run python -m scripts.run_step4_demo --limit 1          # pipeline demo, 1 new lead: M1 + Agent 2 + M2 (~$0.003)
+uv run python -m scripts.run_step4_demo --limit 1 --note   # + a human note: Agent 1 + Agent 2 again (~$0.007)
+# The demo runs its OWN temporary mock: its leads never appear in the dashboard (port 8001).
 uv run python data/synthetic/generate_seed.py   # regenerate the seed set (deterministic)
 uv run python -m src.observability.export --list             # C9: recent runs in data/middleware.sqlite
 uv run python -m src.observability.export --run <run id>     # C9: one run's trace as JSON (--out file.json)
@@ -132,9 +137,9 @@ uv run python -m scripts.subscribe_webhooks                                     
 
 ## 7. Open items / next steps
 
-1. **Next: gap 6**, Agent 2 Scoring on `BaseAgent` (calls M2), together with the dashboard priority display (item 1b), then gaps 8-13, per the plan, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
+1. **Next: gap 8**, Agent 3 Re-engagement (dormant leads, draft message for a human, calls M2), with gap 10 (scheduler) close behind since Agent 3 runs on the timer; then gaps 9, 11, 12, 13, per the plan, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
 1a. Gap 11 (three batches) replaces old step 5. **Ask the user** whether human notes are generated by template (free) or by the LLM (costs credit).
-1b. **With gap 6 (Agent 2 calls M2), also show priority in the dashboard** (user asked 29 Nov; agreed to do it then): `ui/data.py` `latest_priority(notes)` (newest AI note with `priority_tier`), a "Priority" column in `lead_row` (`🔴 urgent · 3 h` / `🟡 standard · 24 h` / `🟢 low · 72 h` / `—`), a priority badge on note cards in `ui/dashboard.py` (tier, contact window, "baseline" when M2 is off, reassignment-suggested flag), sort urgent first, and tests in `tests/test_dashboard_data.py`.
+1b. ~~With gap 6, show priority in the dashboard~~: done 29 Nov. (user asked 29 Nov; agreed to do it then): `ui/data.py` `latest_priority(notes)` (newest AI note with `priority_tier`), a "Priority" column in `lead_row` (`🔴 urgent · 3 h` / `🟡 standard · 24 h` / `🟢 low · 72 h` / `—`), a priority badge on note cards in `ui/dashboard.py` (tier, contact window, "baseline" when M2 is off, reassignment-suggested flag), sort urgent first, and tests in `tests/test_dashboard_data.py`.
 2. M1 prompt (same text as intake v2) sometimes adds a generic filler question ("any specific amenities?"). Harmless; revisit if the evaluation shows it matters.
 3. ~~README §5 Python 3.11~~: fixed to 3.12 on 29 Nov.
 4. When a Pixxi **test account with synthetic data only** exists: run the unverified checks listed at the bottom of `docs/api_findings.md`.
@@ -187,3 +192,7 @@ uv run python -m scripts.subscribe_webhooks                                     
 - **Gap 7 (M2):** `src/modules/prioritisation.py`, prompt `m2_prioritisation_v1.md`, settings `m2_enabled` / `m2_baseline_window_hours`. 17 new tests in `tests/test_prioritisation.py`; 171 offline tests pass. No LLM spend. Limitation noted: workload = count of active leads (no "queued high-priority" count yet).
 - User committed gap 7 (`1512a57`). User chose to keep the build order (gap 5, then gap 6 with the priority display).
 - **Gap 5 (Agent 1 Qualification):** `src/agents/qualification.py`, prompt `agent_1_qualification_v1.md`, `src/audit/privacy.py` (`redact`), `BaseAgent.precheck` hook, registered in `src/main.py`, dashboard note form mentions Agent 1 and its cost. 17 new tests in `tests/test_qualification.py`; 188 offline tests pass. No LLM spend. Cost note: a human note in the dashboard now costs about 2 LLM calls (supervisor + Agent 1), about $0.002.
+- User committed gap 5 (`bb36d77`). User asked who makes the decisions (answered: code rules at the receiver, rulebook and commit check; GPT in M1, the supervisor's real choices and inside agents, always checked by code) and whether two leads can share an id (no in real Pixxi; duplicates of the same lead are handled by receiver dedup and M1 idempotency; found that the mock's `POST /mock/leads` overwrites a lead when a body carries an existing id: fix offered, user said skip for now).
+- **Gap 6 (Agent 2 Scoring):** `src/agents/scoring.py`, prompt `agent_2_scoring_v1.md`, `src/agents/reads.py` (shared reads, Agent 1 now uses them), policy: Agent 2 not on UPDATE_LEADS, `after=agent_1_qualification`; registered in `src/main.py`. Dashboard: Priority column, Urgent-first toggle, priority badge and factors on note cards, sidebar cost text. Tests: 22 in `tests/test_scoring.py`, 5 new in `tests/test_dashboard_data.py`; older tests updated because a new lead now makes a supervisor call (Agent 2 is a real option); live test made tolerant of Agent 2. 215 offline tests pass. No LLM spend. Cost per new lead now about 4 calls (~$0.003).
+- User ran the demo and did not see Agent 1/2. Found: (1) Agent 2 did run on 910001, the old demo output hid it; (2) on 910004 gpt-4.1-mini left out the required `reason` twice, so Agent 2 abstained (bug); (3) Agent 1 needs a human note, which the demo never wrote. Then a 404 in the dashboard: lead 910004 only existed in the demo's private mock, not in the dashboard's mock on 8001.
+- Fixes: `reason` optional in the loop schema and `SupervisorChoice` (tests added); demo rewritten (route, notes per agent, priority, reminders, calls per agent; `--note`); dashboard note form is a dropdown of existing leads with a clear 404 message. Verified the demo with a fake-LLM dry run (no cost) and the dashboard against the running mock (read-only). 219 offline tests pass.

@@ -22,8 +22,13 @@ from ui.data import (
     load_arrivals,
     new_in_last,
     next_arrival,
+    NoteView,
+    latest_priority,
+    priority_badge,
+    priority_label,
     read_jsonl_tail,
     read_sqlite_rows,
+    sort_urgent_first,
 )
 
 
@@ -127,3 +132,50 @@ def test_mock_control_simulates_humans_and_refuses_real_mode(settings, mock_clie
     real = MockControl(settings.model_copy(update={"pixxi_mode": "real"}), client=mock_client)
     with pytest.raises(RuntimeError):
         real.new_lead({})
+
+
+# -- priority (M2 via Agent 2) -----------------------------------------------------------------
+
+def score_note(lead_id, tier, hours, created, source="llm", reassign=False):
+    ai = AgentNote(agent_id="agent_2_scoring", run_id="r", lead_id=lead_id, summary=f"Score 70 · {tier}",
+                   rationale="r", decision={"score": 70, "priority_tier": tier, "contact_within_hours": hours,
+                                            "priority_source": source, "reassignment_suggested": reassign})
+    return NoteView(created=created, created_by=1, text=ai.to_message(), ai=ai)
+
+
+def test_latest_priority_takes_the_newest_score_note():
+    t = datetime(2026, 11, 29, 10, 0, tzinfo=PIXXI_TZ)
+    notes = [score_note(1, "low", 72, t), score_note(1, "urgent", 3, t + timedelta(hours=1)),
+             NoteView(created=t + timedelta(hours=2), created_by=5, text="human note", ai=None)]
+    p = latest_priority(notes)
+    assert (p["tier"], p["hours"], p["score"]) == ("urgent", 3, 70)
+    assert latest_priority([NoteView(created=t, created_by=5, text="x", ai=None)]) is None
+
+
+def test_priority_label_and_badge():
+    assert priority_label({"tier": "urgent", "hours": 3}) == "🔴 urgent · 3 h"
+    assert priority_label(None) == "—"
+    badge = priority_badge({"priority_tier": "standard", "contact_within_hours": 24, "priority_source": "baseline",
+                            "reassignment_suggested": True})
+    assert "standard" in badge and "24 h" in badge and "baseline" in badge and "reassignment suggested" in badge
+    assert priority_badge({"score": 50}) is None
+
+
+def test_lead_row_has_a_priority_column(read_tools):
+    leads, _ = fetch_leads(read_tools)
+    row = lead_row(leads[0], layer1=True, priority={"tier": "low", "hours": 72})
+    assert row["Priority"] == "🟢 low · 72 h"
+    assert lead_row(leads[0], layer1=True)["Priority"] == "—"
+
+
+def test_sort_urgent_first_then_newest():
+    rows = [{"id": 1, "created": "2026-11-29 09:00"}, {"id": 2, "created": "2026-11-29 11:00"},
+            {"id": 3, "created": "2026-11-29 10:00"}, {"id": 4, "created": "2026-11-29 12:00"}]
+    pri = {1: {"tier": "urgent"}, 2: {"tier": "low"}, 3: {"tier": "urgent"}, 4: None}
+    assert [r["id"] for r in sort_urgent_first(rows, pri)] == [3, 1, 2, 4]
+
+
+def test_score_note_from_the_mock_shows_its_priority(read_tools, write_client):
+    write_client.add_note(score_note(900001, "urgent", 2, None).ai)
+    assert latest_priority(lead_notes(read_tools, 900001))["tier"] == "urgent"
+

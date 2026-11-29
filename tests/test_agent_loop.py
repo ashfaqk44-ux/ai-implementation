@@ -220,17 +220,31 @@ def test_no_personal_data_in_the_prompt(make, read_tools):
 def test_loop_agent_through_the_orchestrator(read_tools, write_client, store, settings):
     llm = LLMService(settings, chat_model=FakeChatModel(read("notes"), propose(75)), log_path=None)
     orch = Orchestrator(read_tools, write_client, {AGENT: DemoAgent(llm, settings)}, store=store)
-    run = orch.handle(WebhookEvent(event="UPDATE_LEADS", payload={}, lead_id=900001))
+    run = orch.handle(WebhookEvent(event="ADD_LEADS", payload={}, lead_id=900001))
     # agent_2_scoring needs a Layer 1 note; lead 900001 has none, so the rule blocks it.
     assert run["outcome"] == "skipped" and llm.calls_made == 0
 
     from src.modules.profile_bootstrap import AGENT_ID as M1
     write_client.add_note(AgentNote(agent_id=M1, run_id="r0", lead_id=900001, summary="Layer 1", rationale="r",
                                     decision={"layer": 1}))
-    run = orch.handle(WebhookEvent(event="UPDATE_LEADS", payload={}, lead_id=900001))
+    run = orch.handle(WebhookEvent(event="ADD_LEADS", payload={}, lead_id=900001))
     assert run["outcome"] == "completed" and run["route"] == [AGENT]
     rows = store.trace_events(run["run_id"])
     loop = [r for r in rows if r["kind"] == "decision" and r["name"] == "loop"]
     assert [r["payload"]["action"] for r in loop] == ["read", "propose"]
     assert {r["actor"] for r in loop} == {AGENT}
     assert any(r["kind"] == "write" for r in rows)
+
+
+def test_answers_without_a_reason_still_work(make, store):
+    # gpt-4.1-mini sometimes leaves out "reason" (seen in the 29 Nov demo on lead 910004).
+    go, _, llm = make({"action": "read", "read": "notes"},
+                      {"action": "propose", "proposal": {"score": 55, "summary": "Score 55"}})
+    result = go()
+    assert result.notes and result.notes[0].rationale == "no reason given" and llm.calls_made == 2
+    assert [e["reason"] for e in loop_events(store)] == ["no reason given", "no reason given"]
+
+
+def test_abstain_without_a_reason_still_abstains(make):
+    go, _, _ = make({"action": "abstain"})
+    assert go().state_updates[AGENT] == "abstained: no reason given"

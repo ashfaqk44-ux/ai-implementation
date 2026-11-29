@@ -238,12 +238,24 @@ def test_real_m1_through_the_supervisor_with_fake_llm(make_pipeline, settings):
     hypothesis = dict(buyer_type="investor", completion_preference="off_plan", financing="unknown",
                       listing_fit="inconsistent", confidence="medium", headline="h", rationale="r",
                       to_confirm=["Timeline?", "Budget flexible?"])
-    p = make_pipeline(llm=LLMService(settings, chat_model=FakeChatModel(hypothesis), log_path=None))
+    finish = {"next": FINISH, "reason": "Score later."}
+    p = make_pipeline(llm=LLMService(settings, chat_model=FakeChatModel(hypothesis, finish), log_path=None))
     arrival = next(l for l in json.loads((SEED_DIR / "arrivals.json").read_text(encoding="utf-8"))
                    if l["id"] == 910008)
     p.mock.post("/mock/leads", json=arrival)
     r = p.orchestrator.runs[0]
     assert r["outcome"] == "completed" and r["route"] == [M1]
-    assert p.llm.calls_made == 1  # M1 only; the supervisor had no choice to make
+    # M1 by rule, then a real choice (Agent 2 or finish): one supervisor LLM call, which finishes.
+    assert p.llm.calls_made == 2
+    d = decisions(p.store, r["run_id"])
+    assert [(x["choice"], x["by"]) for x in d] == [(M1, "rule"), (FINISH, "llm")] and d[1]["options"] == [A2]
     notes = [n for n in (parse_message(l["message"]) for l in p.notes_for(910008)) if n]
     assert [n.agent_id for n in notes] == [M1]
+
+
+def test_supervisor_answer_without_a_reason_is_accepted(make_orch, store):
+    orch, _, _ = make_orch([FakeAgent(M1, updates={"layer": 1}), FakeAgent(A2)], {"next": A2})
+    r = run(orch, "ADD_LEADS", 900001)
+    assert r["route"] == [M1, A2]
+    d = decisions(store, r["run_id"])[1]
+    assert (d["by"], d["reason"]) == ("llm", "no reason given")

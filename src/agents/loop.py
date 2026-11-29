@@ -78,17 +78,24 @@ class LoopContext:
 
 def decision_model(proposal: type[BaseModel], name: str) -> type[BaseModel]:
     """The structured-output schema of the reason step for one agent: what to do next, plus
-    the agent's own proposal model when it proposes."""
+    the agent's own proposal model when it proposes.
+
+    `reason` comes right after `action` and is optional: models fill fields in order, and a
+    missing reason must not throw away an otherwise valid answer (seen with gpt-4.1-mini,
+    which does not always fill every field under non-strict function calling)."""
     return create_model(
         name,
         action=(Literal["read", "propose", "abstain"],
                 Field(description="read: read one more item from the menu; propose: give the proposal; "
                                   "abstain: do nothing (say why)")),
+        reason=(str, Field(default="", description="One or two short sentences: why this action")),
         read=(str | None, Field(default=None, description="Menu item to read, when action is read")),
         read_args=(dict[str, Any], Field(default_factory=dict, description="Arguments for the read, if any")),
         proposal=(proposal | None, Field(default=None, description="The proposal, when action is propose")),
-        reason=(str, Field(description="One or two short sentences: why this action")),
     )
+
+
+NO_REASON = "no reason given"
 
 
 class BaseAgent(Generic[P]):
@@ -153,7 +160,7 @@ class BaseAgent(Generic[P]):
                 return self._abstain(ctx, failed)
 
             if decision.action == "abstain":
-                return self._abstain(ctx, decision.reason.strip() or "no reason given")
+                return self._abstain(ctx, (decision.reason or "").strip() or NO_REASON)
 
             if decision.action == "read":
                 feedback = self._read(ctx, decision)
@@ -169,7 +176,7 @@ class BaseAgent(Generic[P]):
             self._record(ctx, "propose", decision.reason, proposal=proposal.model_dump(mode="json"),
                          problems=problems)
             if not problems:
-                result = self.act(ctx, proposal, decision.reason.strip())
+                result = self.act(ctx, proposal, (decision.reason or "").strip() or NO_REASON)
                 result.state_updates.setdefault(self.agent_id, "acted")
                 result.state_updates.setdefault(f"{self.agent_id}_steps", ctx.step)
                 return result
@@ -225,7 +232,7 @@ class BaseAgent(Generic[P]):
         return f"{what} failed twice: {error}"
 
     def _record(self, ctx: LoopContext, action: str, reason: str, **details: Any) -> None:
-        entry = {"step": ctx.step, "action": action, "reason": reason.strip(), **details}
+        entry = {"step": ctx.step, "action": action, "reason": (reason or "").strip() or NO_REASON, **details}
         ctx.history.append(entry)
         if ctx.tracer is not None:
             ctx.tracer.emit("decision", name="loop", payload=entry)

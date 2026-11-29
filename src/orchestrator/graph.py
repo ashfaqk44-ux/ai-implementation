@@ -74,7 +74,8 @@ class SupervisorChoice(BaseModel):
     """What the supervisor LLM returns (structured output)."""
 
     next: str = Field(description='One allowed agent id, or "finish"')
-    reason: str = Field(description="One or two short sentences naming the facts used")
+    # Optional: a missing reason must not throw away a valid choice (see src/agents/loop.py).
+    reason: str = Field(default="", description="One or two short sentences naming the facts used")
 
 
 class RunState(TypedDict, total=False):
@@ -227,7 +228,7 @@ class Orchestrator:
                 continue
             choice = answer.next.strip()
             if choice == FINISH or choice in allowed:
-                return choice, "llm", answer.reason.strip()
+                return choice, "llm", (answer.reason or "").strip() or "no reason given"
             return FINISH, "refused", f"supervisor chose {choice!r}, which is not allowed now; run finishes"
         return FINISH, "abstain", f"supervisor LLM failed twice: {error}"
 

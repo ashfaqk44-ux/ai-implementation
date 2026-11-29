@@ -28,9 +28,9 @@ from pydantic import BaseModel, Field
 from src.agents.base import AgentResult
 from src.agents.loop import BaseAgent, LoopContext, ReadOption
 from src.audit.note import AgentNote, parse_message
+from src.agents.reads import contact_and_viewing_logs, enquired_listing
 from src.audit.privacy import redact
-from src.modules.profile_bootstrap import BOOTSTRAP_IDS, check_listing, listing_facts, portal_facts
-from src.pixxi.read_tools import PixxiError
+from src.modules.profile_bootstrap import BOOTSTRAP_IDS, portal_facts
 
 AGENT_ID = "agent_1_qualification"
 PROMPT_NAME = "agent_1_qualification_v1"
@@ -114,29 +114,6 @@ def check_profile(p: QualificationProposal, corpus: list[str], client_type: str 
 
 # -- read menu -------------------------------------------------------------------------------
 
-def _contact_logs(tools: Any, ctx: LoopContext) -> list[dict]:
-    names = [ctx.facts.get("_client_name")]
-    out = []
-    for log_type in ("Contact", "Viewing"):
-        for log in tools.iter_activity_logs(ctx.lead_id, log_type=log_type):
-            if parse_message(log.message) is None:
-                out.append({"type": log.type, "date": log.createTime.isoformat() if log.createTime else None,
-                            "text": redact(log.message, names)})
-    return out[-MAX_NOTES:]
-
-
-def _enquired_listing(tools: Any, ctx: LoopContext) -> dict:
-    lead = ctx.facts["_lead"]
-    ref = (lead.interested_property or {}).get("id")
-    if ref is None:
-        return {"listing": None, "reason": "the lead did not enquire about a listing"}
-    try:
-        listing = tools.get_listing(ref)
-    except PixxiError:
-        return {"listing": None, "reason": "listing not found (withdrawn or unknown)"}
-    return {"listing": listing_facts(listing), "price_check": check_listing(lead, listing, ctx.facts["_tolerance"])}
-
-
 def _earlier_qualification(tools: Any, ctx: LoopContext) -> dict:
     earlier = ctx.facts.get("_earlier")
     return {"earlier_profile": earlier.decision if earlier else None,
@@ -149,10 +126,10 @@ class QualificationAgent(BaseAgent[QualificationProposal]):
     PROMPT_NAME = PROMPT_NAME
     read_menu = {
         "contact_and_viewing_logs": ReadOption(
-            "Calls, messages and viewings the real estate agent logged (text masked)", _contact_logs),
+            "Calls, messages and viewings the real estate agent logged (text masked)", contact_and_viewing_logs),
         "enquired_listing": ReadOption(
             "The listing the lead enquired about and the code check of its price against the portal budget",
-            _enquired_listing),
+            enquired_listing),
         "earlier_qualification": ReadOption(
             "This agent's previous Layer 2 profile of the lead, if any (to update rather than restart)",
             _earlier_qualification),

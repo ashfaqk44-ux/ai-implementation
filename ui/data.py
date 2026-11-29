@@ -73,12 +73,58 @@ def has_layer1_note(notes: list[NoteView]) -> bool:
     return any(n.ai is not None and n.ai.agent_id in BOOTSTRAP_IDS for n in notes)
 
 
+# -- priority (M2, written into Agent 2's notes) ------------------------------------------------
+PRIORITY_ICON = {"urgent": "🔴", "standard": "🟡", "low": "🟢"}
+PRIORITY_RANK = {"urgent": 0, "standard": 1, "low": 2}
+
+
+def latest_priority(notes: list[NoteView]) -> dict | None:
+    """The newest AI note that carries an M2 priority, as a small dict; None if there is none."""
+    for n in sorted(notes, key=lambda v: v.created or datetime.min.replace(tzinfo=PIXXI_TZ), reverse=True):
+        d = n.ai.decision if n.ai is not None else {}
+        if d.get("priority_tier"):
+            return {"tier": d["priority_tier"], "hours": d.get("contact_within_hours"),
+                    "source": d.get("priority_source"), "score": d.get("score"),
+                    "reassignment": bool(d.get("reassignment_suggested")), "at": n.created}
+    return None
+
+
+def priority_label(p: dict | None) -> str:
+    """Short text for the leads table, e.g. '🔴 urgent · 3 h'."""
+    if not p:
+        return "—"
+    label = f"{PRIORITY_ICON.get(p['tier'], '')} {p['tier']}"
+    if p.get("hours") is not None:
+        label += f" · {p['hours']} h"
+    return label
+
+
+def priority_badge(decision: dict) -> str | None:
+    """One markdown line for a note card, or None if the note has no priority."""
+    tier = decision.get("priority_tier")
+    if not tier:
+        return None
+    text = f"{PRIORITY_ICON.get(tier, '')} **{tier}** · contact within **{decision.get('contact_within_hours')} h**"
+    if decision.get("priority_source") == "baseline":
+        text += " · baseline (M2 off)"
+    if decision.get("reassignment_suggested"):
+        text += " · ⚠️ reassignment suggested (a human decides)"
+    return text
+
+
+def sort_urgent_first(rows: list[dict], priorities: dict[int, dict | None]) -> list[dict]:
+    """Urgent, then standard, then low, then leads without a priority; newest first within each."""
+    newest_first = sorted(rows, key=lambda r: r["created"], reverse=True)
+    # sorted() is stable, so leads with the same tier stay newest first.
+    return sorted(newest_first, key=lambda r: PRIORITY_RANK.get((priorities.get(r["id"]) or {}).get("tier"), 3))
+
+
 def new_in_last(leads: list[Lead], hours: int = 24, now: datetime | None = None) -> int:
     now = now or datetime.now(PIXXI_TZ)
     return sum(1 for l in leads if l.createTime and now - l.createTime <= timedelta(hours=hours))
 
 
-def lead_row(lead: Lead, layer1: bool | None) -> dict[str, Any]:
+def lead_row(lead: Lead, layer1: bool | None, priority: dict | None = None) -> dict[str, Any]:
     """One row of the leads table (no contact details or protected attributes)."""
     def money(v: float | None) -> str:
         if v is None:
@@ -97,6 +143,7 @@ def lead_row(lead: Lead, layer1: bool | None) -> dict[str, Any]:
         "stage tag": lead.tagId,
         "agent": lead.agentInfo.name if lead.agentInfo else lead.agentId,
         "Layer 1 note": "—" if layer1 is None else ("✅" if layer1 else "⏳"),
+        "Priority": priority_label(priority),
     }
 
 

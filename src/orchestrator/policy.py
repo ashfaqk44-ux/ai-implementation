@@ -85,6 +85,7 @@ class AgentSpec:
     events: frozenset[str]  # triggers it may run on
     rules: tuple[Rule, ...] = ()
     first_for: frozenset[str] = field(default_factory=frozenset)  # events where code runs it first, no LLM
+    after: tuple[str, ...] = ()  # agents that must run first in this run when they are allowed
 
 
 POLICY: dict[str, AgentSpec] = {s.agent_id: s for s in (
@@ -97,7 +98,10 @@ POLICY: dict[str, AgentSpec] = {s.agent_id: s for s in (
     AgentSpec("agent_2_scoring",
               "Agent 2 Scoring and re-prioritisation: scores the lead from Layer 1, re-scores when Layer 2 "
               "appears, and asks M2 for priority and contact window.",
-              events=frozenset({"ADD_LEADS", "ADD_LEAD_NOTE", "UPDATE_LEADS"}), rules=(needs_layer1,)),
+              # Not on UPDATE_LEADS: Pixxi may fire it with every note (mock: worst case), which
+              # would start a second run and a second supervisor call for the same note.
+              events=frozenset({"ADD_LEADS", "ADD_LEAD_NOTE"}), rules=(needs_layer1,),
+              after=("agent_1_qualification",)),  # score the confirmed profile, not the old one
     AgentSpec("agent_3_reengagement",
               "Agent 3 Re-engagement: for a dormant lead, drafts a message for a human to send.",
               events=frozenset({SCHEDULER}), rules=(needs_layer1,)),
@@ -125,4 +129,10 @@ def eligible(facts: RunFacts, options: list[str], done: list[str],
             allowed.append(agent_id)
         else:
             blocked[agent_id] = reason
+    # Ordering rule: an agent waits while an agent it must follow is still allowed and not done.
+    for agent_id in list(allowed):
+        waiting_for = [a for a in policy[agent_id].after if a in allowed]
+        if waiting_for:
+            allowed.remove(agent_id)
+            blocked[agent_id] = f"waits for {', '.join(waiting_for)} to run first"
     return allowed, blocked

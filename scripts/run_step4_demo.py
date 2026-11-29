@@ -1,13 +1,19 @@
-"""Step 4 demo: new synthetic leads arrive, M1 (profile bootstrap) writes a Layer 1 note for each.
+"""Pipeline demo: new synthetic leads arrive and the agents work on them, with the REAL LLM.
 
-Runs everything in one process (no servers needed): the mock Pixxi loaded with the seed
-dataset, the webhook receiver, the supervisor orchestrator and M1 with the REAL LLM
-from .env. Each arrival makes one LLM call (about 1-2K tokens; well under 1 cent with
-gpt-4.1-mini).
+For each new lead: M1 writes the Layer 1 note, then the supervisor may run Agent 2, which
+scores the lead and asks M2 for the priority (urgent leads also get a reminder). With
+--note, a real estate agent then logs a note on the lead: the supervisor runs Agent 1
+(Layer 2 profile from the note) and Agent 2 re-scores.
+
+Important: this script runs its OWN temporary Pixxi (the mock, in memory, inside this
+process), loaded with the seed dataset, plus the receiver and orchestrator. Nothing it creates
+is visible in the dashboard, which talks to the mock server on port 8001; everything is gone
+when the script ends. Use the dashboard (scripts/dev_up.ps1) to work with leads interactively.
 
 Usage:
-    uv run python -m scripts.run_step4_demo              # all 5 arrivals
-    uv run python -m scripts.run_step4_demo --limit 1    # just one (cheapest)
+    uv run python -m scripts.run_step4_demo                    # all 5 arrivals (~$0.015)
+    uv run python -m scripts.run_step4_demo --limit 1          # one lead (~$0.003)
+    uv run python -m scripts.run_step4_demo --limit 1 --note   # plus a human note (~$0.007)
     uv run python -m scripts.run_step4_demo --lead 910008
 
 Logs: eval/runs/llm_calls.jsonl, eval/runs/orchestrator_runs.jsonl, data/audit/writes.jsonl
@@ -19,6 +25,7 @@ import argparse
 import json
 import sys
 import tempfile
+from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,12 +45,55 @@ from src.pixxi.write_client import WriteClient
 
 SEED_DIR = Path(__file__).resolve().parent.parent / "data" / "synthetic" / "seed"
 RECEIVER = "http://receiver.local"
+NAMES = {"m1_profile_bootstrap": "M1 Profile bootstrap", "agent_1_qualification": "Agent 1 Qualification",
+         "agent_2_scoring": "Agent 2 Scoring", "m2_prioritisation": "M2 Prioritisation", "C4": "C4 Supervisor"}
+
+
+def human_note_for(lead: dict) -> str:
+    """A plausible note a real estate agent might log after a first call, from the lead's portal fields."""
+    budget = (lead.get("budget") or "").split("|")
+    top = budget[-1] if budget and budget[-1] else None
+    amount = f"AED {float(top) / 1e6:.2f}M" if top and float(top) >= 1e6 else (f"AED {top}" if top else "not given")
+    if (lead.get("clientType") or "").upper() == "RENT":
+        return (f"Called client. Looking to rent, budget up to {amount} per year, wants to move in within "
+                "2 months, prefers 4 cheques.")
+    pay = {"CASH": "paying cash", "MORTGAGE": "needs a mortgage, pre-approval in progress"}.get(
+        (lead.get("payMethod") or "").upper(), "financing not discussed yet")
+    return f"Called client. Confirmed budget up to {amount}, {pay}, wants to buy within 3 months."
+
+
+def show_run(title: str, run: dict, mock_state, llm: LLMService) -> None:
+    print(f"\n--- {title}: {run['event']}  ->  {run['outcome']}")
+    print("Route: " + (" -> ".join(NAMES.get(a, a) for a in run.get("route") or []) or "no agent ran"))
+    if run.get("outcome") != "completed" and run.get("detail"):
+        print(f"Detail: {run['detail']}")
+    for log in mock_state.logs:
+        note = parse_message(log.get("message"))
+        if note is not None and note.run_id == run["run_id"]:
+            print(f"\n  [{NAMES.get(note.agent_id, note.agent_id)}]")
+            for line in log["message"].split(TRAILER_PREFIX)[0].rstrip().splitlines():
+                print(f"    {line}")
+    for r in mock_state.reminders:
+        note = parse_message(r.get("description"))
+        if note is not None and note.run_id == run["run_id"]:
+            print(f"\n  Reminder for the real estate agent: {r['title']}  (due {r.get('reminder_start_time')})")
+    calls: dict[str, list] = defaultdict(list)
+    for rec in llm.records:
+        if rec.run_id == run["run_id"]:
+            calls[rec.agent_id].append(rec)
+    if calls:
+        parts = [f"{NAMES.get(a, a)} {len(rs)}" + (" (failed)" if not all(r.ok for r in rs) else "")
+                 for a, rs in calls.items()]
+        cost = sum(r.cost_usd or 0 for rs in calls.values() for r in rs)
+        print(f"\n  LLM calls: {', '.join(parts)}  ·  ~${cost:.4f}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--limit", type=int, default=None, help="process only the first N arrivals")
     parser.add_argument("--lead", type=int, action="append", help="process only this lead id (repeatable)")
+    parser.add_argument("--note", action="store_true",
+                        help="after each new lead, log a human note on it (runs Agent 1, then Agent 2 again)")
     args = parser.parse_args()
 
     base = get_settings()
@@ -59,7 +109,7 @@ def main() -> int:
 
     holder: dict = {}
     receiver = TestClient(create_receiver(settings=settings, store=store,
-                                          handler=lambda e: holder["orch"].handle(e, scenario_id="step4-demo")))
+                                          handler=lambda e: holder["orch"].handle(e, scenario_id="pipeline-demo")))
 
     def dispatch(url: str, payload: dict) -> None:
         parts = urlsplit(url)
@@ -80,28 +130,39 @@ def main() -> int:
         if args.lead:
             arrivals = [a for a in arrivals if a["id"] in args.lead]
         arrivals = arrivals[: args.limit] if args.limit else arrivals
-        print(f"Model: {settings.llm_provider}/{settings.llm_model}   arrivals: {len(arrivals)}\n")
+        state = mock_app.state.mock
+        print(f"Model: {settings.llm_provider}/{settings.llm_model}   arrivals: {len(arrivals)}"
+              f"{'   + a human note on each' if args.note else ''}")
+        print("(This demo uses its own temporary Pixxi; nothing here shows up in the dashboard.)")
 
         for lead in arrivals:
+            print("\n" + "=" * 100)
+            print(f"Lead {lead['id']} ({lead.get('clientSource')}, {lead.get('clientType')}, "
+                  f"budget {(lead.get('budget') or '-').replace('|', '-')})")
+            before = len(orch.runs)
             mock.post("/mock/leads", json=lead)  # fires ADD_LEADS
-            run = orch.runs[-1]
-            print("=" * 100)
-            print(f"Lead {lead['id']} ({lead['clientSource']})  ->  {run['outcome']}  {run.get('detail', '')}")
-            for log in mock_app.state.mock.logs:
-                if log["leadId"] == lead["id"] and parse_message(log["message"]):
-                    print(log["message"].split(TRAILER_PREFIX)[0].rstrip())
-            print()
+            for run in orch.runs[before:]:
+                show_run("New lead", run, state, llm)
+            if args.note:
+                text = human_note_for(lead)
+                print(f"\n>>> Real estate agent logs a note: \"{text}\"")
+                before = len(orch.runs)
+                mock.post(f"/mock/leads/{lead['id']}/notes", json={"message": text})  # fires ADD_LEAD_NOTE
+                for run in orch.runs[before:]:
+                    show_run("After the human note", run, state, llm)
 
-        state = mock_app.state.mock
         ignored = sum(1 for r in store.webhook_log() if r["decision"] == "ignored")
         tokens_in = sum(r.input_tokens or 0 for r in llm.records)
         tokens_out = sum(r.output_tokens or 0 for r in llm.records)
-        print("=" * 100)
-        print(f"LLM calls: {llm.calls_made}   tokens: {tokens_in} in / {tokens_out} out   "
-              f"estimated cost: ${llm.total_cost():.4f}")
+        failed = sum(1 for r in llm.records if not r.ok)
+        print("\n" + "=" * 100)
+        print(f"LLM calls: {llm.calls_made}{f' ({failed} failed)' if failed else ''}   "
+              f"tokens: {tokens_in} in / {tokens_out} out   estimated cost: ${llm.total_cost():.4f}")
+        print(f"Runs: {len(orch.runs)}   notes: {sum(r.get('notes_posted') or 0 for r in orch.runs)}   "
+              f"reminders: {len(state.reminders)}")
         print(f"Webhooks: {len(store.webhook_log())} received, {ignored} ignored as self-writes/duplicates")
         print(f"Forbidden PUT/DELETE calls: {len(state.forbidden_calls)}")
-    return 0 if all(r["outcome"] == "completed" for r in orch.runs) else 1
+    return 0 if all(r["outcome"] in ("completed", "skipped", "no_route") for r in orch.runs) else 1
 
 
 if __name__ == "__main__":
