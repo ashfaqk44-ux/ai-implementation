@@ -108,10 +108,12 @@ def create_app(
     settings: Settings | None = None,
     store: MiddlewareStore | None = None,
     handler: Callable[[WebhookEvent], None] | None = None,
+    lifespan: Any = None,
 ) -> FastAPI:
+    """`lifespan`: optional start-up/shutdown context (src/main.py uses it for the C1 scheduler)."""
     settings = settings or get_settings()
     store = store or MiddlewareStore(settings.state_db)
-    app = FastAPI(title="Pixxi Agents webhook receiver (C3)")
+    app = FastAPI(title="Pixxi Agents webhook receiver (C3)", lifespan=lifespan)
     app.state.store = store
     app.state.accepted: list[WebhookEvent] = []
     app.state.handler = handler or app.state.accepted.append

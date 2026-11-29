@@ -9,9 +9,11 @@ accepted events are handed to the orchestrator instead of only being recorded.
 
 from __future__ import annotations
 
+import hmac
 import logging
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query
 
 from src.agents.qualification import QualificationAgent
 from src.agents.recommendation import RecommendationAgent
@@ -20,6 +22,7 @@ from src.agents.scoring import ScoringAgent
 from src.modules.profile_bootstrap import ProfileBootstrap
 from src.audit.store import MiddlewareStore
 from src.config import Settings, get_settings
+from src.ingest.scheduler import Scheduler
 from src.ingest.webhook_receiver import create_app as create_receiver
 from src.llm.service import LLMService
 from src.orchestrator.graph import Orchestrator
@@ -54,6 +57,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     store = MiddlewareStore(settings.state_db)
     orchestrator = build_orchestrator(settings, store)
-    app = create_receiver(settings=settings, store=store, handler=orchestrator.handle)
+    # C1 Scheduler: the timer (only if SCHEDULER_ENABLED) and a protected "run now" for the dashboard/demo.
+    scheduler = Scheduler(orchestrator, interval_seconds=settings.scheduler_interval_minutes * 60)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if settings.scheduler_enabled:
+            scheduler.start()
+        yield
+        scheduler.stop()
+
+    app = create_receiver(settings=settings, store=store, handler=orchestrator.handle, lifespan=lifespan)
     app.state.orchestrator = orchestrator
+    app.state.scheduler = scheduler
+
+    def check_key(key: str | None) -> None:
+        if settings.webhook_secret is None:
+            return
+        if key is None or not hmac.compare_digest(key, settings.webhook_secret.get_secret_value()):
+            raise HTTPException(status_code=403, detail="invalid key")
+
+    @app.post("/scheduler/run-now")
+    def scheduler_run_now(key: str | None = Query(default=None)) -> dict:
+        check_key(key)
+        return scheduler.run_now_in_background(trigger="manual")
+
+    @app.get("/scheduler/status")
+    def scheduler_status() -> dict:
+        return {**scheduler.status(), "enabled": settings.scheduler_enabled}
+
     return app

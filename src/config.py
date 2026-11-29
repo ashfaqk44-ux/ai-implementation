@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     m2_enabled: bool = True
     m2_baseline_window_hours: int = Field(default=24, ge=1)
 
+    # --- C1 Scheduler (timer runs, e.g. dormancy checks). Off by default: each sweep can call the LLM. ---
+    scheduler_enabled: bool = False
+    scheduler_interval_minutes: float = Field(default=1440, gt=0)  # once a day
+
     # --- Paths ---
     data_dir: Path = PROJECT_ROOT / "data"
     state_db: Path = PROJECT_ROOT / "data" / "middleware.sqlite"  # write ledger, webhook dedup

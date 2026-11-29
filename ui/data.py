@@ -300,3 +300,40 @@ def service_up(url: str, timeout: float = 1.5) -> bool:
         return httpx.get(url, timeout=timeout).status_code < 500
     except httpx.HTTPError:
         return False
+
+
+# -- C1 Scheduler controls (on the receiver app, src/main.py) ------------------------------------
+
+def scheduler_status(settings: Settings, timeout: float = 1.5) -> dict | None:
+    """GET /scheduler/status on the receiver; None if the receiver is not reachable."""
+    try:
+        r = httpx.get(settings.webhook_public_base_url.rstrip("/") + "/scheduler/status", timeout=timeout)
+        return r.json() if r.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
+def scheduler_run_now(settings: Settings, timeout: float = 5.0) -> dict:
+    """POST /scheduler/run-now?key=<WEBHOOK_SECRET>: start one sweep now (returns at once)."""
+    key = settings.webhook_secret.get_secret_value() if settings.webhook_secret else ""
+    r = httpx.post(settings.webhook_public_base_url.rstrip("/") + "/scheduler/run-now",
+                   params={"key": key}, timeout=timeout)
+    r.raise_for_status()
+    return r.json()
+
+
+def scheduler_caption(status: dict | None) -> str:
+    """One line for the sidebar."""
+    if status is None:
+        return "⚪ C1 Scheduler: receiver not reachable"
+    every = status.get("interval_seconds", 0) / 3600
+    state = (f"🟢 C1 Scheduler: on, every {every:g} h" if status.get("running")
+             else "⚪ C1 Scheduler: timer off (SCHEDULER_ENABLED=false), run now only")
+    last = status.get("last") or {}
+    if status.get("busy"):
+        state += " · sweep running…"
+    elif last.get("finished"):
+        state += (f" · last sweep {last['finished'][11:16]} UTC: {last.get('lead_runs')} leads, "
+                  f"{last.get('drafts')} draft(s)")
+    return state
+

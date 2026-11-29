@@ -15,6 +15,7 @@ Usage:
     uv run python -m scripts.run_step4_demo --limit 1          # one lead (~$0.003)
     uv run python -m scripts.run_step4_demo --limit 1 --note   # plus a human note (~$0.007)
     uv run python -m scripts.run_step4_demo --lead 910008
+    uv run python -m scripts.run_step4_demo --limit 0 --sweep  # only the C1 scheduler sweep (Agent 3)
 
 Logs: eval/runs/llm_calls.jsonl, eval/runs/orchestrator_runs.jsonl, data/audit/writes.jsonl
 """
@@ -46,7 +47,9 @@ from src.pixxi.write_client import WriteClient
 SEED_DIR = Path(__file__).resolve().parent.parent / "data" / "synthetic" / "seed"
 RECEIVER = "http://receiver.local"
 NAMES = {"m1_profile_bootstrap": "M1 Profile bootstrap", "agent_1_qualification": "Agent 1 Qualification",
-         "agent_2_scoring": "Agent 2 Scoring", "m2_prioritisation": "M2 Prioritisation", "C4": "C4 Supervisor"}
+         "agent_2_scoring": "Agent 2 Scoring", "agent_3_reengagement": "Agent 3 Re-engagement",
+         "agent_4_recommendation": "Agent 4 Recommendation", "m2_prioritisation": "M2 Response prioritisation",
+         "C4": "C4 Supervisor"}
 
 
 def human_note_for(lead: dict) -> str:
@@ -94,6 +97,8 @@ def main() -> int:
     parser.add_argument("--lead", type=int, action="append", help="process only this lead id (repeatable)")
     parser.add_argument("--note", action="store_true",
                         help="after each new lead, log a human note on it (runs Agent 1, then Agent 2 again)")
+    parser.add_argument("--sweep", action="store_true",
+                        help="at the end, run the C1 scheduler sweep once (Agent 3 drafts for dormant leads)")
     args = parser.parse_args()
 
     base = get_settings()
@@ -129,7 +134,7 @@ def main() -> int:
         arrivals = json.loads((SEED_DIR / "arrivals.json").read_text(encoding="utf-8"))
         if args.lead:
             arrivals = [a for a in arrivals if a["id"] in args.lead]
-        arrivals = arrivals[: args.limit] if args.limit else arrivals
+        arrivals = arrivals[: args.limit] if args.limit is not None else arrivals
         state = mock_app.state.mock
         print(f"Model: {settings.llm_provider}/{settings.llm_model}   arrivals: {len(arrivals)}"
               f"{'   + a human note on each' if args.note else ''}")
@@ -150,6 +155,16 @@ def main() -> int:
                 mock.post(f"/mock/leads/{lead['id']}/notes", json={"message": text})  # fires ADD_LEAD_NOTE
                 for run in orch.runs[before:]:
                     show_run("After the human note", run, state, llm)
+
+        if args.sweep:
+            print("\n" + "=" * 100)
+            print("C1 Scheduler: one sweep over all active leads (Agent 3 decides which are dormant)")
+            sweep_runs = orch.sweep(scenario_id="pipeline-demo")
+            drafted = [r for r in sweep_runs if r.get("notes_posted")]
+            print(f"{len(sweep_runs)} lead runs; {len(drafted)} draft(s); the others were not dormant, "
+                  "not active, or already had a recent draft (no LLM call)")
+            for run in drafted:
+                show_run(f"Scheduled check, lead {run['lead_id']}", run, state, llm)
 
         ignored = sum(1 for r in store.webhook_log() if r["decision"] == "ignored")
         tokens_in = sum(r.input_tokens or 0 for r in llm.records)

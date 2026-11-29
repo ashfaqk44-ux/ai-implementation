@@ -45,6 +45,9 @@ from ui.data import (  # noqa: E402
     next_arrival,
     read_jsonl_tail,
     read_sqlite_rows,
+    scheduler_caption,
+    scheduler_run_now,
+    scheduler_status,
     service_up,
 )
 from ui.story import EVENTS, NAMES, build_flow, build_story, flow_html, read_runs, read_trace, run_label, run_summary  # noqa: E402
@@ -74,6 +77,11 @@ with st.sidebar:
     if not receiver_ok:
         st.caption("Start it with `uv run uvicorn src.main:create_app --factory --port 8002`, "
                    "then `uv run python -m scripts.subscribe_webhooks`.")
+    sched = scheduler_status(settings) if receiver_ok else None
+    if receiver_ok and sched is None:
+        st.write("⚪ C1 Scheduler: not on this receiver yet. Restart the servers (scripts/dev_up.ps1).")
+    else:
+        st.write(scheduler_caption(sched))
 
     floor = MIN_REFRESH_SECONDS["mock" if is_mock else "real"]
     refresh = st.slider("Refresh every (seconds)", floor, 60, max(3, floor))
@@ -130,6 +138,18 @@ with st.sidebar:
                         st.error(f"Lead {note_lead} is no longer in Pixxi (was the mock reset?). Pick another lead.")
                     else:
                         st.error(f"Could not log note: {exc}")
+
+        st.caption("Scheduled dormancy check: one run per active lead; Agent 3 drafts a message for each "
+                   "dormant lead without a recent draft (about 2 LLM calls per draft).")
+        if st.button("⏰ Run scheduler now", width="stretch", disabled=sched is None):
+            try:
+                result = scheduler_run_now(settings)
+                if result.get("status") == "busy":
+                    st.toast("A sweep is already running.")
+                else:
+                    st.toast("Sweep started. Each lead's run appears in 'What's happening'.")
+            except Exception as exc:
+                st.error(f"Could not start the sweep: {exc}")
 
         if st.button("↺ Reset mock data", width="stretch", disabled=not pixxi_ok):
             mock.reset()

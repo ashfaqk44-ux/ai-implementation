@@ -35,8 +35,9 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 247 offline tests + 1 live |
 | 13. Dashboard trace view: "What's happening" tab (`ui/story.py`) | ✅ Done early 29 Nov (user request) |
 | 9. Agent 4 Property recommendation (`src/agents/recommendation.py`) + ADD_LISTINGS fan-out | ✅ Done 29 Nov (not committed yet; the user commits) |
-| **10. C1 Scheduler (timer loop calling `Orchestrator.sweep()` + "run now")** | **⏭ NEXT** |
-| 11–12 | Not started (three batches, evaluation harness) |
+| 10. C1 Scheduler (`src/ingest/scheduler.py`, run-now endpoint, dashboard button, demo `--sweep`) | ✅ Done 29 Nov (not committed yet; the user commits) |
+| **11. Three evaluation batches (A reference 100, B hot 50, C quiet 50) with expected answers first** | **⏭ NEXT** |
+| 12 | Not started (evaluation harness) |
 
 ## 3. Decisions made by the user (do not re-ask)
 
@@ -76,6 +77,7 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `src/agents/scoring.py` | **Agent 2 Scoring** on `BaseAgent`: perceive (portal facts, Layer 1/2 profiles from state or notes, human recency), precheck (no Layer 1 / nothing new → abstain), read menu (listing, contact logs, workload, earlier score), `check_score` (range, factors, protected words, Layer 1/2 rules), act calls M2 → note with score + priority, `[AI]` reminder for urgent leads. Prompt `agent_2_scoring_v1.md` |
 | `src/agents/reengagement.py` | **Agent 3 Re-engagement** on `BaseAgent`: perceive (human activity from logs, human reminders and unexplained `updateTime`; profiles, score, masked notes), precheck (not ACTIVE / not dormant / already drafted → abstain, no LLM), read menu (listing, contact logs, Pixxi matches), `check_draft` (length, no contact data, no protected words, amounts from the data, real personalisation), act → M2 + note with draft (`action_heading`) + reminder. `clock=` for tests. Prompt `agent_3_reengagement_v1.md` |
 | `src/agents/recommendation.py` | **Agent 4 Property recommendation** on `BaseAgent`: forward (lead → listings, needs Layer 2) and reverse (new listing → this lead); code `fit()` (tolerance, type, bedrooms, property type, area), candidates only in tolerance, `check_picks`, note with picks + `pixxi_baseline` + empty `relevance_rating`. `Orchestrator.match_new_listing` does the ADD_LISTINGS fan-out. Prompt `agent_4_recommendation_v1.md` |
+| `src/ingest/scheduler.py` | **C1 Scheduler**: timer thread → `Orchestrator.sweep()`; `run_now()`, `run_now_in_background()`, one sweep at a time, `status()`. Wired in `src/main.py` (lifespan; `POST /scheduler/run-now?key=`, `GET /scheduler/status`). Off unless `SCHEDULER_ENABLED=true` |
 | `src/agents/reads.py` | Read-menu items shared by agents: `contact_and_viewing_logs`, `enquired_listing` |
 | `src/audit/privacy.py` | `redact(text, names)`: masks e-mail, phone numbers and the client's name in free text before it goes to the LLM |
 | `src/agents/loop.py` | **`BaseAgent`** for Agents 1–4: perceive → up to 4 × (reason: read / propose / abstain) → check → act. Subclass sets `agent_id`, `Proposal`, `PROMPT_NAME`, `read_menu` (`ReadOption`), implements `perceive`, `check`, `act`. Prompt placeholders: `$facts $observations $read_menu $history $steps_left`. One retry, then abstain; traced as `decision`/`loop` |
@@ -103,6 +105,7 @@ uv run pytest -m live -s                        # live test: 1 real LLM call (~$
 uv run python -m scripts.check_llm              # is the API key OK? (~13 tokens)
 uv run python -m scripts.run_step4_demo --limit 1          # pipeline demo, 1 new lead: M1 + Agent 2 + M2 (~$0.003)
 uv run python -m scripts.run_step4_demo --limit 1 --note   # + a human note: Agent 1 + Agent 2 again (~$0.007)
+uv run python -m scripts.run_step4_demo --limit 0 --sweep  # only the C1 scheduler sweep: Agent 3 drafts (~$0.001 per dormant lead)
 # The demo runs its OWN temporary mock: its leads never appear in the dashboard (port 8001).
 uv run python data/synthetic/generate_seed.py   # regenerate the seed set (deterministic)
 uv run python -m src.observability.export --list             # C9: recent runs in data/middleware.sqlite
@@ -143,7 +146,7 @@ uv run python -m scripts.subscribe_webhooks                                     
 
 ## 7. Open items / next steps
 
-1. **Next: gap 10**, C1 scheduler (timer calling `Orchestrator.sweep()` + "run now" in the dashboard and a script), then 11 (three batches), 12 (harness), per the plan, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
+1. **Next: gap 11**, three batches (generator profiles reference/hot/quiet, seeds 101/202/303, human notes generated from known attributes, ground truth written first), then 12 (harness), per the plan, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
 1a. Gap 11 (three batches) replaces old step 5. **Ask the user** whether human notes are generated by template (free) or by the LLM (costs credit).
 1b. ~~With gap 6, show priority in the dashboard~~: done 29 Nov. (user asked 29 Nov; agreed to do it then): `ui/data.py` `latest_priority(notes)` (newest AI note with `priority_tier`), a "Priority" column in `lead_row` (`🔴 urgent · 3 h` / `🟡 standard · 24 h` / `🟢 low · 72 h` / `—`), a priority badge on note cards in `ui/dashboard.py` (tier, contact window, "baseline" when M2 is off, reassignment-suggested flag), sort urgent first, and tests in `tests/test_dashboard_data.py`.
 2. M1 prompt (same text as intake v2) sometimes adds a generic filler question ("any specific amenities?"). Harmless; revisit if the evaluation shows it matters.
@@ -211,3 +214,5 @@ uv run python -m scripts.subscribe_webhooks                                     
 - User asked whether a note starts Agent 1 (yes, via the supervisor, which usually picks it; also explained the LLM call limit of 50 per process and the setup conditions). Open suggestion, not decided: make Agent 1 first by rule on ADD_LEAD_NOTE (one fewer LLM call). User asked where human notes come from: dashboard form, demo `--note`, the mock fixture note on 900002, and (gap 11) generated batch notes; the seed set has none.
 - User committed the dashboard story view (`9c6fd2f`).
 - **Gap 9 (Agent 4):** `src/agents/recommendation.py`, prompt `agent_4_recommendation_v1.md`, `Orchestrator.match_new_listing` (ADD_LISTINGS fan-out) + `listing_id` in run state, policy (Agent 4 after Agent 1; first on ADD_LISTINGS; `known_layer`), mock `POST /mock/listings`, dashboard "🏢 New listing published" button, Agent 4 note heading on cards, story/flow for fan-out runs. 21 new tests; 276 offline tests pass. No LLM spend.
+- The user removed the LangGraph diagram changes themselves ("forget about langgraph"); it is not in the repo. Do not bring it back unless asked.
+- **Gap 10 (C1 Scheduler):** `src/ingest/scheduler.py`; settings `SCHEDULER_ENABLED` (false) / `SCHEDULER_INTERVAL_MINUTES` (1440) in config and `.env.example`; `src/main.py` lifespan + `POST /scheduler/run-now?key=` + `GET /scheduler/status`; `create_receiver(..., lifespan=)`; dashboard sidebar status + "⏰ Run scheduler now"; demo `--sweep` (and `--limit 0` now means no new leads). 9 tests in `tests/test_scheduler.py`; 285 offline tests pass. Fake-LLM dry run of the demo sweep: 11 lead runs, 4 drafts. Restart the servers to get the scheduler endpoints.
