@@ -34,7 +34,7 @@ from src.agents.base import AgentResult, ReminderRequest
 from src.agents.loop import NO_REASON, BaseAgent, LoopContext, ReadOption
 from src.agents.reads import contact_and_viewing_logs, enquired_listing
 from src.agents.scoring import PROTECTED
-from src.audit.note import AI_TITLE_PREFIX, AgentNote, parse_message
+from src.audit.note import AI_TITLE_PREFIX, LEAD_UPDATE_SEEN, AgentNote, parse_message, seen_update_time
 from src.audit.privacy import redact
 from src.modules.prioritisation import PriorityResult, ResponsePrioritisation, priority_inputs
 from src.modules.profile_bootstrap import BOOTSTRAP_IDS, listing_facts, portal_facts
@@ -160,7 +160,7 @@ class ReengagementAgent(BaseAgent[DraftProposal]):
             ctx.facts = {"_missing": True}
             return
         now = self.clock()
-        human_times, human_notes, ai_times = [], [], []
+        human_times, human_notes, ai_times, seen_times = [], [], [], []
         layer1 = layer2 = score = earlier = None
         for log in ctx.tools.iter_activity_logs(ctx.lead_id):
             note = parse_message(log.message)
@@ -172,6 +172,9 @@ class ReengagementAgent(BaseAgent[DraftProposal]):
                 continue
             if log.createTime:
                 ai_times.append(log.createTime)  # an AI write; it explains an updateTime bump
+            seen = (note.input_signals or {}).get(LEAD_UPDATE_SEEN)
+            if seen:
+                seen_times.append(datetime.fromisoformat(seen))
             if note.agent_id in BOOTSTRAP_IDS:
                 layer1 = note.decision
             elif note.agent_id == QUALIFICATION_ID:
@@ -186,8 +189,11 @@ class ReengagementAgent(BaseAgent[DraftProposal]):
                 human_times.append(min(r.reminder_start_time, now))
         # updateTime counts as human activity unless our own AI write explains it (an AI note within
         # 5 minutes): Pixxi may bump updateTime on our writes (check 3, unverified; mock: yes).
-        if lead.updateTime and not any(abs((lead.updateTime - t).total_seconds()) <= 300 for t in ai_times):
-            human_times.append(lead.updateTime)
+        # The updateTime values earlier AI notes saw before writing count the same way: one that no
+        # earlier AI write explains was a human change, even if our later writes moved updateTime since.
+        for t in [lead.updateTime, *seen_times]:
+            if t and not any(abs((t - a).total_seconds()) <= 300 for a in ai_times):
+                human_times.append(t)
         last_human = max(human_times, default=None)
         since = last_human or lead.createTime
         dormant_days = None if since is None else (now - since).days
@@ -303,6 +309,7 @@ class ReengagementAgent(BaseAgent[DraftProposal]):
                 "dormancy_signal": {"days": f["dormant_days"], "last_human_activity": f["last_human_activity"],
                                     "threshold_days": self.dormancy_days},
                 "reads": sorted(ctx.observations), "loop_steps": ctx.step,
+                LEAD_UPDATE_SEEN: seen_update_time(lead),
                 "prompt": self.prompt.ref, "model": getattr(ctx.llm, "model_name", None),
                 "m2": None if priority is None else {"source": priority.source, "prompt": priority.prompt,
                                                      "adjustments": priority.adjustments},

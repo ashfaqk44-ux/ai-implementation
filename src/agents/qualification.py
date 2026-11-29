@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from src.agents.base import AgentResult
 from src.agents.loop import BaseAgent, LoopContext, ReadOption
-from src.audit.note import AgentNote, parse_message
+from src.audit.note import LEAD_UPDATE_SEEN, AgentNote, parse_message, seen_update_time
 from src.agents.reads import contact_and_viewing_logs, enquired_listing
 from src.audit.privacy import redact
 from src.modules.profile_bootstrap import BOOTSTRAP_IDS, portal_facts
@@ -220,6 +220,7 @@ class QualificationAgent(BaseAgent[QualificationProposal]):
                 "reads": sorted(ctx.observations),
                 "evidence": [e.model_dump() for e in proposal.evidence],
                 "loop_steps": ctx.step,
+                LEAD_UPDATE_SEEN: seen_update_time(ctx.facts["_lead"]),
                 "prompt": self.prompt.ref,
                 "model": getattr(ctx.llm, "model_name", None),
             },

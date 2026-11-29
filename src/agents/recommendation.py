@@ -34,7 +34,7 @@ from src.agents.loop import NO_REASON, BaseAgent, LoopContext, ReadOption
 from src.agents.reads import contact_and_viewing_logs
 from src.agents.reengagement import amounts_in
 from src.agents.scoring import PROTECTED
-from src.audit.note import AgentNote, parse_message
+from src.audit.note import LEAD_UPDATE_SEEN, AgentNote, parse_message, seen_update_time
 from src.audit.privacy import redact
 from src.modules.profile_bootstrap import BOOTSTRAP_IDS, listing_facts, portal_facts
 from src.pixxi.models import Lead, Listing, parse_range
@@ -272,6 +272,7 @@ class RecommendationAgent(BaseAgent[RecommendationProposal]):
                 "mode": f["mode"], "budget_source": f["budget_used"]["source"],
                 "listings_considered": f["_considered"], "candidates": sorted(f["_candidates"]),
                 "pixxi_baseline": baseline,
+                LEAD_UPDATE_SEEN: seen_update_time(f["_lead"]),
                 "overlap_with_pixxi_baseline": sorted(set(baseline) & {p["listing_id"] for p in picks}),
                 "reads": sorted(ctx.observations), "loop_steps": ctx.step,
                 "prompt": self.prompt.ref, "model": getattr(ctx.llm, "model_name", None),

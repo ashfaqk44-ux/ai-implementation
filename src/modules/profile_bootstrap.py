@@ -27,7 +27,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from src.agents.base import AgentResult
-from src.audit.note import AgentNote, parse_message
+from src.audit.note import LEAD_UPDATE_SEEN, AgentNote, parse_message, seen_update_time
 from src.config import Settings, get_settings
 from src.llm.service import LLMService, load_prompt
 from src.orchestrator.state import LeadState
@@ -182,6 +182,7 @@ def build_note(
             "listing_id": listing["listing_id"] if listing else None,
             "listing_check": check,
             "missing_fields": missing,
+            LEAD_UPDATE_SEEN: seen_update_time(lead),
             "prompt": prompt_ref,
             "model": model,
         },

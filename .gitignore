@@ -8,3 +8,6 @@ __pycache__/
 eval/runs/
 data/synthetic/generated/
 data/audit/
+
+# Evaluation: dry runs (scripted LLM) are not evidence; real results in eval/results/<timestamp>/ are kept.
+eval/results/*-dryrun/

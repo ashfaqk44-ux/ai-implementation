@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from src.agents.base import AgentResult, ReminderRequest
 from src.agents.loop import NO_REASON, BaseAgent, LoopContext, ReadOption
 from src.agents.reads import contact_and_viewing_logs, enquired_listing
-from src.audit.note import AgentNote, parse_message
+from src.audit.note import LEAD_UPDATE_SEEN, AgentNote, parse_message, seen_update_time
 from src.audit.privacy import redact
 from src.modules.prioritisation import PriorityResult, ResponsePrioritisation, agent_workload, priority_inputs
 from src.modules.profile_bootstrap import BOOTSTRAP_IDS, portal_facts
@@ -109,9 +109,12 @@ class ScoringAgent(BaseAgent[ScoreProposal]):
         "earlier_score": ReadOption("This agent's previous score of the lead, if any", _earlier_score),
     }
 
-    def __init__(self, llm=None, settings=None, prioritisation: ResponsePrioritisation | None = None):
+    def __init__(self, llm=None, settings=None, prioritisation: ResponsePrioritisation | None = None,
+                 clock=None):
         super().__init__(llm, settings)
         self.m2 = prioritisation or ResponsePrioritisation(llm, settings)
+        # "now" for recency and M2's timing facts; the evaluation harness sets the batch reference time.
+        self.clock = clock or (lambda: datetime.now(PIXXI_TZ))
 
     def perceive(self, ctx: LoopContext) -> None:
         lead = ctx.tools.find_lead(ctx.lead_id)
@@ -142,7 +145,7 @@ class ScoringAgent(BaseAgent[ScoreProposal]):
         latest_profile_at = max((t for t in (layer1_at, layer2_at) if t is not None), default=None)
         portal = portal_facts(lead)
         portal["portal_notes"] = redact(portal.get("portal_notes"), [lead.name]) or None
-        now = datetime.now(PIXXI_TZ)
+        now = self.clock()
         ctx.facts = {
             "client_type": lead.clientType,
             "layer": layer,
@@ -153,7 +156,7 @@ class ScoringAgent(BaseAgent[ScoreProposal]):
             "reminder_count": lead.reminderCount,
             # underscore keys are for code only and are not sent to the LLM
             "_lead": lead, "_client_name": lead.name, "_earlier": earlier, "_last_human": last_human,
-            "_tolerance": getattr(self.settings, "budget_tolerance", 0.10), "_workload": None,
+            "_tolerance": getattr(self.settings, "budget_tolerance", 0.10), "_workload": None, "_now": now,
             "_new_input": fresh or earlier is None or (latest_profile_at is not None
                                                        and latest_profile_at > earlier.timestamp),
         }
@@ -182,7 +185,7 @@ class ScoringAgent(BaseAgent[ScoreProposal]):
             lead, score=proposal.score, score_confidence=proposal.confidence, intent=proposal.intent,
             layer=ctx.facts["layer"], last_human_activity=ctx.facts["_last_human"],
             agent_active_leads=ctx.facts["_workload"],
-            dormancy_days=getattr(self.settings, "dormancy_days", 30))
+            dormancy_days=getattr(self.settings, "dormancy_days", 30), now=ctx.facts["_now"])
 
         def call_m2() -> None:
             nonlocal priority
@@ -217,6 +220,7 @@ class ScoringAgent(BaseAgent[ScoreProposal]):
                 "layer": ctx.facts["layer"],
                 "reads": sorted(ctx.observations),
                 "loop_steps": ctx.step,
+                LEAD_UPDATE_SEEN: seen_update_time(lead),
                 "prompt": self.prompt.ref,
                 "model": getattr(ctx.llm, "model_name", None),
                 "m2": None if priority is None else {
@@ -226,7 +230,7 @@ class ScoringAgent(BaseAgent[ScoreProposal]):
         )
         reminders = []
         if priority is not None and priority.tier == "urgent" and lead.agentId is not None:
-            due = datetime.now(PIXXI_TZ) + timedelta(hours=priority.contact_within_hours)
+            due = ctx.facts["_now"] + timedelta(hours=priority.contact_within_hours)
             reminders.append(ReminderRequest(
                 agent_id=AGENT_ID, run_id=ctx.run_id, lead_id=ctx.lead_id,
                 client_type="RENT" if (lead.clientType or "").upper() == "RENT" else "BUY",

@@ -72,6 +72,17 @@ class AgentNote(BaseModel):
         return "\n".join(lines)
 
 
+# Every AI note records the lead's updateTime as the agent saw it before writing. Pixxi (and the
+# mock) may move updateTime when we write, which would hide the last human change; Agent 3 uses
+# this value to recover it (dormancy).
+LEAD_UPDATE_SEEN = "lead_update_time_seen"
+
+
+def seen_update_time(lead: Any) -> str | None:
+    t = getattr(lead, "updateTime", None)
+    return t.isoformat() if t else None
+
+
 def parse_message(message: str | None) -> AgentNote | None:
     """Return the AgentNote embedded in a Pixxi message, or None for human-written text."""
     if not message:

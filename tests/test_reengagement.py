@@ -243,3 +243,36 @@ def test_agent_3_is_registered_in_the_app(settings, store):
     from src.main import build_orchestrator
 
     assert AGENT_ID in build_orchestrator(settings, store).agents
+
+
+def test_our_own_writes_do_not_hide_the_last_human_update(run_agent, seed):
+    """Found in the evaluation dry run: a lead whose only human signal is updateTime (no notes) got an
+    AI note; the mock moved updateTime to our write, the human date was lost and the lead looked
+    dormant. Every AI note now records the updateTime it saw before writing."""
+    from datetime import timedelta
+    from src.audit.note import LEAD_UPDATE_SEEN
+
+    lead = seed.read_tools.find_lead(910016)  # seed: no activity logs, updated 2026-11-04, created 2026-10-01
+    clock = lead.updateTime + timedelta(days=10)  # 10 days after the human update: not dormant
+    seed.write_client.add_note(AgentNote(agent_id="agent_4_recommendation", run_id="r0", lead_id=910016,
+                                         summary="Recommendation", rationale="r",
+                                         input_signals={LEAD_UPDATE_SEEN: lead.updateTime.isoformat()}))
+    result, _, llm = run_agent(lead_id=910016, clock=clock)
+    assert result.notes == [] and "not dormant (10 days" in result.state_updates[AGENT_ID] and llm.calls_made == 0
+
+
+def test_without_the_recorded_update_time_the_lead_would_look_dormant(run_agent, seed):
+    from datetime import timedelta
+
+    lead = seed.read_tools.find_lead(910016)
+    seed.write_client.add_note(AgentNote(agent_id="agent_4_recommendation", run_id="r0", lead_id=910016,
+                                         summary="Recommendation", rationale="r"))  # an old-style note
+    result, _, _ = run_agent(lead_id=910016, clock=lead.updateTime + timedelta(days=10))
+    assert result.notes  # falls back to createTime: the behaviour the recorded value prevents
+
+
+def test_every_agent_note_records_the_update_time_it_saw(run_agent):
+    from src.audit.note import LEAD_UPDATE_SEEN
+
+    result, _, _ = run_agent()
+    assert result.notes[0].input_signals[LEAD_UPDATE_SEEN]

@@ -37,7 +37,8 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | 9. Agent 4 Property recommendation (`src/agents/recommendation.py`) + ADD_LISTINGS fan-out | ✅ Done 29 Nov (not committed yet; the user commits) |
 | 10. C1 Scheduler (`src/ingest/scheduler.py`, run-now endpoint, dashboard button, demo `--sweep`) | ✅ Done 29 Nov (not committed yet; the user commits) |
 | 11. Three evaluation batches (`data/synthetic/batches/`, generator `data/synthetic/batches.py`) | ✅ Done 29 Nov (not committed yet; the user commits) |
-| **12. Evaluation harness (load a batch, replay events with the batch clock, collect traces, metrics, result tables)** | **⏭ NEXT** |
+| 12. Evaluation harness (`eval/harness.py`, `metrics.py`, `report.py`, `run.py`, `fake.py`) | ✅ Done 30 Nov, dry runs pass (not committed yet; the user commits) |
+| **Real evaluation runs** (user's decision on the declared model; ~$1-1.5) then human ratings | **⏭ NEXT** |
 
 ## 3. Decisions made by the user (do not re-ask)
 
@@ -86,6 +87,7 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `mock_pixxi/app.py` + `fixtures/` | Mock Pixxi mirroring the spec; worst-case webhooks; forbidden PUT/DELETE calls recorded; `/mock/*` endpoints simulate humans; Authorize button on /docs. `MOCK_FIXTURES_DIR` (or `fixtures_dir=`) loads another dataset |
 | `data/synthetic/generate_seed.py` + `seed/` | Deterministic seed set: `leads.json` (11 existing), `arrivals.json` (5 new → ADD_LEADS), `listings.json` (14), `agents.json`, `ground_truth.json` |
 | `data/synthetic/batches.py` + `batches/{A_reference,B_hot,C_quiet}/` | **Evaluation batches**: leads, listings, agents, activity_logs (in Pixxi), arrivals, listing_arrivals, note_arrivals (to replay), ground_truth (expected answers), manifest. Reference time 2026-11-30 10:00 Dubai. Regenerate: `uv run python -m data.synthetic.generate_seed --all-batches` |
+| `eval/` | **Evaluation harness**: `harness.run_batch` (replay + raw results), `metrics.compute` (vs ground truth, Wilson intervals, autonomy, hard rules, cost), `report` (results.md, comparison.md, rating_sheet.csv), `fake.ScriptedChatModel` (dry runs only), CLI `eval.run run|report`. Results in `eval/results/<UTC timestamp>/` (dry runs `-dryrun`, git-ignored) |
 | `scripts/subscribe_webhooks.py` | Registers receiver callback URLs with Pixxi/mock (`--list`, `--unsubscribe`) |
 | `scripts/check_llm.py` | One tiny LLM call to check the API key works |
 | `scripts/run_step4_demo.py` | Pipeline demo with the real LLM in its OWN temporary mock (not the dashboard's): route, notes per agent, priority, reminders, calls per agent; `--note` adds a human note (Agent 1 + Agent 2) |
@@ -110,6 +112,10 @@ uv run python -m scripts.run_step4_demo --limit 0 --sweep  # only the C1 schedul
 # The demo runs its OWN temporary mock: its leads never appear in the dashboard (port 8001).
 uv run python data/synthetic/generate_seed.py   # regenerate the seed set (deterministic)
 uv run python -m data.synthetic.generate_seed --all-batches   # regenerate evaluation batches A, B, C
+uv run python -m eval.run run --all --with-baseline --scripted   # FREE dry run of the whole evaluation (not evidence)
+uv run python -m eval.run run --batch A_reference --max-cost 1.0  # real run, one batch (~$0.4)
+uv run python -m eval.run run --all --with-baseline --max-cost 3.0  # real runs A, B, C + A without M2 (~$1-1.5)
+uv run python -m eval.run report --results eval/results/<run>     # after filling rating_sheet.csv
 # Load a batch into the mock instead of the seed: $env:MOCK_FIXTURES_DIR="data/synthetic/batches/A_reference"
 uv run python -m src.observability.export --list             # C9: recent runs in data/middleware.sqlite
 uv run python -m src.observability.export --run <run id>     # C9: one run's trace as JSON (--out file.json)
@@ -149,7 +155,7 @@ uv run python -m scripts.subscribe_webhooks                                     
 
 ## 7. Open items / next steps
 
-1. **Next: gap 12**, the evaluation harness in `eval/` (load a batch into the mock, run agents with the batch reference time as clock, replay arrivals / note_arrivals / listing_arrivals / one sweep, collect C9 traces, compare with ground_truth, metrics with intervals, result tables; raise `LLM_MAX_CALLS_PER_PROCESS` to ~2,000), per the plan, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
+1. **Next: the real evaluation runs** (decide the declared model first; run batch A, check the cost, then B, C and A without M2), then fill the rating sheets (Agent 3 drafts 1-5, Agent 4 relevance) and run `eval.run report`. Harness `--max-calls` replaces raising `LLM_MAX_CALLS_PER_PROCESS` for these runs. Gap 13 (Trace page) was done early as the dashboard story view. Then writing, per the plan, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
 1a. Gap 11 (three batches) replaces old step 5. **Ask the user** whether human notes are generated by template (free) or by the LLM (costs credit).
 1b. ~~With gap 6, show priority in the dashboard~~: done 29 Nov. (user asked 29 Nov; agreed to do it then): `ui/data.py` `latest_priority(notes)` (newest AI note with `priority_tier`), a "Priority" column in `lead_row` (`🔴 urgent · 3 h` / `🟡 standard · 24 h` / `🟢 low · 72 h` / `—`), a priority badge on note cards in `ui/dashboard.py` (tier, contact window, "baseline" when M2 is off, reassignment-suggested flag), sort urgent first, and tests in `tests/test_dashboard_data.py`.
 2. M1 prompt (same text as intake v2) sometimes adds a generic filler question ("any specific amenities?"). Harmless; revisit if the evaluation shows it matters.
@@ -223,3 +229,5 @@ uv run python -m scripts.subscribe_webhooks                                     
 - User asked about call/WhatsApp transcripts: no dedicated input (C2 Interaction capture is future work; Pixxi has `callRecordingUrl` audio links and no WhatsApp API); text pasted into Pixxi notes/contact logs is used by Agent 1. User chose to include transcript-style notes in the batches.
 - User committed gap 10 (`9a20a92`) and the concurrency fix.
 - **Gap 11 (batches):** `data/synthetic/batches.py`, CLI on `generate_seed.py`, `data/synthetic/batches/{A_reference,B_hot,C_quiet}/` written (687 KB). 31 tests in `tests/test_batches.py` (proportions, determinism, recency, notes only for high compliance, every expected Layer 2 provable by Agent 1's quote check, three note styles, no personal data in notes, expected matches within tolerance, all leads load into the mock). 322 offline tests pass. No LLM spend.
+- User committed gap 11 (`038f4ad`). User asked: is Agent 3 agentic (yes by the four-point test, dormancy is code on purpose; the evaluation measures how often it reads/re-plans), can cost be zero (a local model via Ollama for development, but the declared evaluation model should stay gpt-4.1-mini per README/proposal; not added), how Agent 4 works without real listings (synthetic listings in Pixxi's schema through the real endpoints; tests the method, not market accuracy; limitation).
+- **Gap 12 (harness):** `eval/harness.py`, `eval/metrics.py`, `eval/report.py`, `eval/run.py`, `eval/fake.py`; Agent 2 clock; `lead_update_time_seen` in every AI note + Agent 3 uses it (bug found by the dry run); `.gitignore` for dry-run results. Dry runs (scripted LLM, free): A 378 calls, B 378, C 137, A without M2 302; 0 hard-rule violations; high-intent ≤4 h: 100% with M2 vs 0% without. 13 tests in `tests/test_eval.py` + 3 in `test_reengagement.py`; 335 offline tests pass. No LLM spend.
