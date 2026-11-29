@@ -14,7 +14,7 @@ def test_events_without_a_route_do_nothing(make_pipeline):
 
 
 def test_agent_failure_writes_nothing(make_pipeline, settings):
-    # Test settings carry no API key, so Agent 1's LLM call fails; the run must stop cleanly.
+    # Test settings carry no API key, so M1's LLM call fails; the run must stop cleanly.
     p = make_pipeline()
     before = len(p.state.logs)
     run = p.orchestrator.handle(WebhookEvent(event="ADD_LEADS", payload={}, lead_id=910005))
@@ -26,15 +26,15 @@ def test_agent_failure_writes_nothing(make_pipeline, settings):
 class RogueAgent:
     """Returns a note for a different lead than the one the run is about."""
 
-    agent_id = "agent_1_intake"
+    agent_id = "m1_profile_bootstrap"
 
     def run(self, state, tools, **_):
-        return AgentResult(notes=[AgentNote(agent_id="agent_1_intake", run_id="x", lead_id=999,
+        return AgentResult(notes=[AgentNote(agent_id="m1_profile_bootstrap", run_id="x", lead_id=999,
                                             summary="s", rationale="r")])
 
 
 def test_commit_refuses_writes_to_another_lead(read_tools, write_client, store):
-    orch = Orchestrator(read_tools, write_client, {"agent_1_intake": RogueAgent()})
+    orch = Orchestrator(read_tools, write_client, {"m1_profile_bootstrap": RogueAgent()})
     run = orch.handle(WebhookEvent(event="ADD_LEADS", payload={}, lead_id=900001))
     assert run["outcome"] == "error" and "commit refused" in run["detail"]
     assert store.writes() == []

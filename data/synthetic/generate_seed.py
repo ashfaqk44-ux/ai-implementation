@@ -211,7 +211,7 @@ def build_leads(rng: random.Random, listings: list[dict]) -> tuple[list[dict], l
         price = listing["price"]
 
         # Budget brackets the listing price; two leads that enquired about a listing get a budget
-        # well below its price (an inconsistent enquiry Agent 1 should notice).
+        # well below its price (an inconsistent enquiry M1 should notice).
         mismatch = has_listing and i in (7, 10)
         low, high = (price * 0.55, price * 0.75) if mismatch else (price * rng.uniform(0.8, 0.95), price * rng.uniform(1.05, 1.25))
         budget = f"{_round_price(low)}|{_round_price(high)}"

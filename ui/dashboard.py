@@ -69,14 +69,14 @@ with st.sidebar:
     if not is_mock:
         st.info("Simulation is only available against the mock.")
     else:
-        st.caption(f"Each new lead makes Agent 1 call the LLM once (≈ $0.0008 with {settings.llm_model}).")
+        st.caption(f"Each new lead makes M1 (profile bootstrap) call the LLM once (≈ $0.0008 with {settings.llm_model}).")
         if st.button("➕ New lead arrives", width="stretch", disabled=not pixxi_ok):
             try:
                 existing, _ = fetch_leads(tools, size=200)
                 created = mock.new_lead(next_arrival(load_arrivals(), existing))
                 st.session_state["selected_lead"] = created["id"]
                 st.toast(f"Lead {created['id']} arrived ({created.get('clientSource')}). "
-                         "Agent 1's note appears in a few seconds.")
+                         "M1's Layer 1 note appears in a few seconds.")
             except Exception as exc:
                 st.error(f"Could not create lead: {exc}")
 
@@ -136,7 +136,7 @@ def live_leads() -> None:
         st.subheader("Leads (newest first)")
         st.dataframe([lead_row(l, status[l.id]) for l in leads], hide_index=True, width="stretch",
                      height=min(38 * (len(leads) + 1), 560))
-        st.caption("✅ Agent 1 wrote a Layer 1 note · ⏳ not yet" + (f" · status shown for the newest {STATUS_LEADS}" if is_mock else ""))
+        st.caption("✅ M1 wrote a Layer 1 note · ⏳ not yet" + (f" · status shown for the newest {STATUS_LEADS}" if is_mock else ""))
 
     with right:
         st.subheader("Lead detail")
@@ -158,7 +158,7 @@ def live_leads() -> None:
 
         notes = notes_cache.get(lead_id) or lead_notes(tools, lead_id)
         if not notes:
-            st.info("No notes yet. If this lead just arrived, Agent 1 is working on it…")
+            st.info("No notes yet. If this lead just arrived, M1 is working on it…")
         for n in notes:
             when = n.created.strftime("%Y-%m-%d %H:%M") if n.created else ""
             if n.ai is not None:
@@ -208,7 +208,7 @@ def activity_feed() -> None:
                            "route": " → ".join(r.get("route") or []) or "—", "outcome": r.get("outcome"),
                            "notes": r.get("notes_posted"), "detail": r.get("detail")} for r in runs],
                          hide_index=True, width="stretch", height=360)
-            st.caption("Times in UTC. Step 4 only routes ADD_LEADS → Agent 1; other events show no_route.")
+            st.caption("Times in UTC. The fixed route only sends ADD_LEADS → M1 so far; other events show no_route.")
 
 
 live_leads()

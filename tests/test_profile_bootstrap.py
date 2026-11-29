@@ -1,21 +1,24 @@
-"""Agent 1: the deterministic parts (facts, checks, note) and the skip path. No LLM calls."""
+"""M1 Profile bootstrap: the deterministic parts (facts, checks, note), the skip path and a
+fake-LLM run through the pipeline. No real LLM calls."""
 
 import json
 
-from src.agents.intake import (
+from src.modules.profile_bootstrap import (
     AGENT_ID,
-    IntakeAgent,
-    IntakeHypothesis,
+    PROMPT_NAME,
+    ProfileBootstrap,
+    ProfileHypothesis,
     build_note,
     check_listing,
     listing_facts,
     missing_fields,
     portal_facts,
 )
-from src.audit.note import parse_message
+from src.audit.note import AgentNote, parse_message
 from src.llm.service import LLMService
 from src.pixxi.models import Lead, Listing
 from tests.conftest import SEED_DIR
+from tests.fakes import FakeChatModel
 
 
 def _load(name):
@@ -34,13 +37,13 @@ def listing_of(lead_id) -> Listing:
     return Listing.model_validate(LISTINGS[LEADS[lead_id]["property"]["id"]])
 
 
-def hypothesis(**kw) -> IntakeHypothesis:
+def hypothesis(**kw) -> ProfileHypothesis:
     base = dict(buyer_type="investor", completion_preference="off_plan", financing="unknown",
                 listing_fit="inconsistent", confidence="medium",
                 headline="Investor, 1-2BR off-plan apartment, AED 1.25-1.71M",
                 rationale="Budget and type are given; the enquired listing is above budget.",
                 to_confirm=["Purchase timeline?", "Is the budget flexible?", "Cash or mortgage?"])
-    return IntakeHypothesis(**{**base, **kw})
+    return ProfileHypothesis(**{**base, **kw})
 
 
 def test_llm_never_sees_identity_or_protected_attributes():
@@ -87,12 +90,12 @@ def test_note_carries_facts_hypothesis_and_questions():
     facts, info = portal_facts(l), listing_facts(li)
     check = check_listing(l, li, 0.10)
     note = build_note(l, hypothesis(headline="x" * 200), facts, info, check, missing_fields(l),
-                      run_id="r1", prompt_ref="agent_1_intake/v1", model="gpt-4.1-mini")
+                      run_id="r1", prompt_ref="m1_profile_bootstrap/v1", model="gpt-4.1-mini")
     assert note.agent_id == AGENT_ID and note.lead_id == 910008
     assert note.summary.startswith("Layer 1 profile (medium confidence): ")
     assert len(note.summary) < 160  # headline is capped
     assert note.input_signals["listing_check"]["result"] == "outside_budget"
-    assert note.input_signals["prompt"] == "agent_1_intake/v1"
+    assert note.input_signals["prompt"] == "m1_profile_bootstrap/v1"
     assert note.decision["listing_fit"] == "inconsistent"
     message = note.to_message()
     assert "- Is the budget flexible?" in message
@@ -100,11 +103,40 @@ def test_note_carries_facts_hypothesis_and_questions():
 
 
 def test_already_bootstrapped_lead_is_skipped_without_an_llm_call(read_tools, write_client, settings):
-    # Lead 900001 exists in the default mock fixtures; give it an earlier Agent 1 note.
+    # Lead 900001 exists in the default mock fixtures; give it an earlier M1 note.
     earlier = build_note(Lead(id=900001), hypothesis(), {}, None, {"result": "no_listing"}, [],
-                         run_id="r0", prompt_ref="agent_1_intake/v1", model="m")
+                         run_id="r0", prompt_ref="m1_profile_bootstrap/v1", model="m")
     write_client.add_note(earlier)
     llm = LLMService(settings.model_copy(update={"llm_max_calls_per_process": 0}), log_path=None)
-    result = IntakeAgent(llm, settings).run({"lead_id": 900001}, read_tools, run_id="r1")
-    assert result.notes == [] and result.state_updates["agent_1"].startswith("skipped")
+    result = ProfileBootstrap(llm, settings).run({"lead_id": 900001}, read_tools, run_id="r1")
+    assert result.notes == [] and result.state_updates["m1"].startswith("skipped")
     assert llm.calls_made == 0
+
+
+def test_legacy_agent_1_intake_note_still_counts_as_bootstrapped(read_tools, write_client, settings):
+    # Notes from the 9 Nov live runs were written as agent_1_intake, before the v4.4 renaming.
+    legacy = AgentNote(agent_id="agent_1_intake", run_id="r0", lead_id=900001,
+                       summary="Layer 1 profile (medium confidence): x", rationale="r", decision={"layer": 1})
+    write_client.add_note(legacy)
+    llm = LLMService(settings.model_copy(update={"llm_max_calls_per_process": 0}), log_path=None)
+    result = ProfileBootstrap(llm, settings).run({"lead_id": 900001}, read_tools, run_id="r1")
+    assert result.notes == [] and llm.calls_made == 0
+
+
+def test_add_leads_event_produces_m1_note_with_fake_llm(make_pipeline, settings):
+    fake = FakeChatModel(hypothesis())
+    p = make_pipeline(llm=LLMService(settings, chat_model=fake, log_path=None))
+    arrival = next(l for l in _load("arrivals") if l["id"] == 910008)
+    p.mock.post("/mock/leads", json=arrival)
+
+    run = p.orchestrator.runs[0]
+    assert run["route"] == [AGENT_ID] and run["outcome"] == "completed", run.get("detail")
+    notes = [n for n in (parse_message(log["message"]) for log in p.notes_for(910008)) if n is not None]
+    assert len(notes) == 1 and notes[0].agent_id == AGENT_ID
+    assert PROMPT_NAME == "m1_profile_bootstrap_v1"
+    assert notes[0].input_signals["prompt"] == "m1_profile_bootstrap/v1" == p.llm.records[0].prompt
+    # The fake saw the real rendered prompt, without personal data.
+    sent = str(fake.calls[0])
+    for field in ("name", "phone", "email"):
+        assert str(arrival[field]) not in sent
+    assert p.state.forbidden_calls == [] and len(p.orchestrator.runs) == 1

@@ -1,42 +1,48 @@
 # Chat history and progress log
 
 Running record of the build sessions with Claude Code, so a new session can pick up where the last one stopped.
-**Claude: read this file, `README.md`, `docs/decisions.md` and `docs/api_findings.md` before doing anything.**
+**Claude: read `CLAUDE.md` first (it lists the design files to read, in order), then this file and `docs/api_findings.md`.**
+Where this file, the README or the .docx disagree with `docs/design/design_v4.4.md`, the design file wins.
 
-Last updated: 2026-11-09
+Last updated: 2026-11-29
 
 ---
 
 ## 1. Project in one paragraph
 
-Master's thesis (MDT999, Design Science Research): an agentic AI middleware between **Pixxi CRM** (UAE real estate) and an LLM. Pixxi webhooks and a timer wake an orchestrator; agents read CRM data, reason with the LLM and write back AI-tagged notes and reminders; humans act on them in Pixxi. Source documents in this folder:
+Master's thesis (MDT999, Design Science Research): an agentic AI middleware between **Pixxi CRM** (UAE real estate) and an LLM. Pixxi webhooks and a timer wake an orchestrator; four agents read CRM data, reason with the LLM and write back AI-tagged notes and reminders; humans act on them in Pixxi. Source documents in this folder:
 
-- `Agentic AI Middleware Architecture Flow, Rationale and Decisions.docx`: v3 architecture (components C1–C8, agents A1–A5, module M1).
-- `README.md`: build spec, hard rules, 10-step build order, working agreement (one step at a time; ask before open decisions).
+- `CLAUDE.md` + `docs/design/`: **design v4.4 (current)**: components C1–C9 (C9 = observability), Agents 1–4 (Qualification, Scoring, Re-engagement, Recommendation), modules M1 (Profile bootstrap) and M2 (Response prioritisation); `gap_list.md` = build order; `plan_to_5_dec.md` = time plan and cut list; `evaluation_batches.md` = three test batches.
+- `Agentic AI Middleware Architecture Flow, Rationale and Decisions.docx`: v3 architecture, superseded where it differs from v4.4.
+- `README.md`: hard rules, architecture (v4.4 section), working agreement.
 - Official Pixxi API: https://api-docs.pixxicrm.com, saved as `docs/pixxi_openapi.yaml`.
 
 ## 2. Where we are
 
-| Build step (README §8) | Status |
+**Deadline: submission 5 Dec 2026.** Old README steps 1–4 are done (step 2 partly: checks 1, 2, 3, 9 need a real account). From 29 Nov the work follows `docs/design/gap_list.md`:
+
+| Gap | Status |
 | --- | --- |
-| 1. Repo, environment, config, key handling | ✅ Done |
-| 2. Pixxi API checks | ◐ Answered from official docs where possible (`docs/api_findings.md`); checks 1, 2, 3, 9 need a real account |
-| 3. Contracts, write client, webhook receiver | ✅ Done (live HTTP run verified) |
-| 4. Seed dataset (16 leads) + Agent 1 via fixed-route orchestrator | ✅ Done (88 offline tests + 1 live test pass; demo on 5 arrivals with real `gpt-4.1-mini`) |
-| **5. Full synthetic dataset (100 leads, annotated notes, ground truth) + first evaluation scenario** | **⏭ NEXT** |
-| 6–10 | Not started |
+| 1. Renames (old Agent 1 Intake → M1, agents 1–4) | ✅ Done 29 Nov |
+| 14. Stale docs (README architecture, decisions.md, this file) | ✅ Done 29 Nov |
+| 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 101 offline tests + 1 live |
+| **2. C9 observability skeleton (tracer, `trace_events`, traced wrappers)** | **⏭ NEXT** |
+| 3–13 | Not started (supervisor, loop base, Agents 1–4, M2, scheduler, batches, harness, Trace page) |
 
 ## 3. Decisions made by the user (do not re-ask)
 
 - **LLM:** switchable provider (`LLM_PROVIDER=openai|anthropic`). Dev uses OpenAI `gpt-4.1-mini`. The user has an OpenAI key with only **~$5**, so **minimise real calls** (token cap, per-process call limit, live tests only on request). The declared model for the final evaluation is still open; decide before step 10. No Anthropic key.
-- **No fake LLM** (user, 2026-11-09): tests that need the model use the real one and are marked `live` (`uv run pytest -m live`); everything else is tested without any LLM.
+- **Tests never call the real model** (9 Nov; clarified 29 Nov): offline tests use the fake chat model `tests/fakes.py` through `LLMService(chat_model=...)`; a few real-model tests stay marked `live` (`uv run pytest -m live`).
 - **D3:** hybrid orchestrator (LLM chooses, code enforces rules). **D4:** plain-timer scheduler. **D5:** no vector store.
 - **Test bed:** no Pixxi account, so use a **mock that mirrors the official API as closely as possible**. Switch to the real API later through `.env` only.
 - **Never use `PUT /lead/update`.** It exists in the real API (the proposal wrongly said it doesn't). Not using it is a *design choice*: human oversight, PDPL, reassignment risk, and omitted fields get cleared.
 - **Reminders:** create + read only (never `PUT /reminder` or `DELETE /reminder/{id}`).
 - **Scope style:** build one step at a time and stop when its tests pass.
 - **Package manager:** uv (`pyproject.toml` + `uv.lock`), not pip.
-- **Git:** the user installs/configures git themselves. Git 2.56 is installed; the repo is initialised (`main`) but **nothing is committed** (no git user.name/email configured).
+- **Git:** git identity is configured (`ashfaqk44-ux`); remote `origin` exists. Work on a feature branch (currently `feature-opneai-key`); never push to main without being asked.
+- **Names (v4.4):** Agents 1–4 = Qualification, Scoring, Re-engagement, Recommendation; M1 = Profile bootstrap, M2 = Response prioritisation. Note ids: `agent_1_qualification`, `agent_2_scoring`, `agent_3_reengagement`, `agent_4_recommendation`, `m1_profile_bootstrap`, `m2_prioritisation`; old `agent_1_intake` notes must still be read.
+- **Prompts:** add a new version file; never edit a released one (`agent_1_intake_v1/v2` kept for the audit trail).
+- **Batch A mix** (20 Nov): new 25 / contacted 30 / qualified 20 / dormant 25. Batches B (hot, 50 leads) and C (quiet, 50) per `evaluation_batches.md`. Dormant = 31+ days without human activity.
 
 ## 4. What exists in the repo
 
@@ -52,19 +58,20 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `src/ingest/webhook_receiver.py` | C3: `create_app()` factory; one route per event `/webhooks/pixxi/<slug>?key=SECRET`; ignores duplicates, AI-tagged notes/reminders, and UPDATE_LEADS within 120 s of our own write |
 | `src/agents/base.py`, `src/orchestrator/state.py` | Contracts: `AgentResult`, `ReminderRequest`, `Agent` protocol, `LeadState` |
 | `src/llm/service.py` | C7 `LLMService`: provider from config, structured output (pydantic via function calling), spend guard, logs every call to `eval/runs/llm_calls.jsonl` (tokens, cost, latency, prompt version) |
-| `src/llm/prompts/` | Versioned prompt files, never edited once used: `agent_1_intake_v1.md` (superseded), `agent_1_intake_v2.md` (current) |
-| `src/agents/intake.py` | Agent 1: code computes portal facts, listing price-vs-budget check (±10 %), missing fields; LLM returns `IntakeHypothesis`; returns one note whose `action_items` are questions for the real estate agent. Skips leads it already bootstrapped. The LLM never sees name/contact/nationality/gender |
-| `src/orchestrator/graph.py` | C4 fixed route (`ADD_LEADS` → Agent 1) as LangGraph: route → run_agents → commit. Commit checks lead/agent of every write; an error writes nothing. Logs `eval/runs/orchestrator_runs.jsonl` |
+| `src/llm/prompts/` | Versioned prompt files, never edited once used: `agent_1_intake_v1.md`, `agent_1_intake_v2.md` (both superseded), `m1_profile_bootstrap_v1.md` (current, same text as intake v2) |
+| `src/modules/profile_bootstrap.py` | **M1 Profile bootstrap** (was `src/agents/intake.py`, Agent 1 Intake; renamed 29 Nov): code computes portal facts, listing price-vs-budget check (±10 %), missing fields; LLM returns `IntakeHypothesis`; returns one note whose `action_items` are questions for the real estate agent. Skips leads it already bootstrapped (also under the old id `agent_1_intake`). The LLM never sees name/contact/nationality/gender |
+| `src/orchestrator/graph.py` | C4 fixed route (`ADD_LEADS` → M1; the supervisor replaces it in gap 3) as LangGraph: route → run_agents → commit. Commit checks lead/agent of every write; an error writes nothing. Logs `eval/runs/orchestrator_runs.jsonl` |
 | `src/main.py` | `create_app()` = receiver wired to the orchestrator (`uvicorn src.main:create_app --factory`) |
 | `mock_pixxi/app.py` + `fixtures/` | Mock Pixxi mirroring the spec; worst-case webhooks; forbidden PUT/DELETE calls recorded; `/mock/*` endpoints simulate humans; Authorize button on /docs. `MOCK_FIXTURES_DIR` (or `fixtures_dir=`) loads another dataset |
 | `data/synthetic/generate_seed.py` + `seed/` | Deterministic seed set: `leads.json` (11 existing), `arrivals.json` (5 new → ADD_LEADS), `listings.json` (14), `agents.json`, `ground_truth.json` |
 | `scripts/subscribe_webhooks.py` | Registers receiver callback URLs with Pixxi/mock (`--list`, `--unsubscribe`) |
 | `scripts/check_llm.py` | One tiny LLM call to check the API key works |
-| `scripts/run_step4_demo.py` | In-process demo: seed mock + receiver + orchestrator + Agent 1 with the real LLM; prints each note and the cost |
+| `scripts/run_step4_demo.py` | In-process demo: seed mock + receiver + orchestrator + M1 with the real LLM; prints each note and the cost |
 | `ui/dashboard.py`, `ui/data.py` | **Live Streamlit dashboard** (http://localhost:8501): metrics (leads, new in 24 h, AI notes, LLM calls/spend), leads table with Layer 1 status, lead detail with AI note cards and human notes, webhook feed (accepted/ignored + reason), orchestrator runs. Sidebar buttons (mock only): new lead arrives, agent logs a note, reset. `ui/data.py` holds the testable data functions |
 | `scripts/dev_up.ps1` | Starts mock (seed data) + receiver/orchestrator + subscriptions + dashboard in separate windows; refuses if ports 8001/8002/8501 are busy |
 | `pyproject.toml`, `uv.lock` | Pinned dependencies, pytest config (`live` marker deselected by default) |
-| `tests/` | 96 offline tests + 1 `live` test. `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator |
+| `tests/` | 101 offline tests + 1 `live` test (`test_live_m1.py`). `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator; `fakes.py` has `FakeChatModel` (scripted answers, records what the LLM was sent) |
+| `CLAUDE.md`, `docs/design/` | Instructions for the coding assistant and the v4.4 design pack (design, gap list, plan to 5 Dec, evaluation batches, drawio diagrams) |
 | `docs/` | `pixxi_openapi.yaml`, `api_findings.md`, `decisions.md` (incl. "Thesis text to update") |
 
 ## 5. How to run (Windows, PowerShell, from this folder)
@@ -112,13 +119,15 @@ uv run python -m scripts.subscribe_webhooks                                     
 
 ## 7. Open items / next steps
 
-1. **Step 5:** full synthetic dataset (100 leads, Table 3.4 proportions, annotated human notes generated from known attributes so ground truth exists by construction) and the first evaluation scenario. Done when all 100 leads load into the mock and one scenario replays. Extend `data/synthetic/generate_seed.py` (or add a sibling generator) rather than starting over. **Ask the user** whether notes are generated by template (free) or by the LLM (costs credit).
-2. Agent 1 prompt v2 sometimes adds a generic filler question ("any specific amenities?"). Harmless; revisit if the evaluation shows it matters.
-3. `README.md` §5 still says Python 3.11 (project uses 3.12, see decisions.md); the user has not said yet whether to change it.
+1. **Next: gap 2**, the C9 skeleton (`src/observability/`: `Tracer`, `trace_events` table in `src/audit/store.py`, `TracedReadTools` / `TracedLLMService` / `TracedWriteClient`, export command). Then gaps 3–13 in order, following `plan_to_5_dec.md` and its cut list.
+1a. Gap 11 (three batches) replaces old step 5. **Ask the user** whether human notes are generated by template (free) or by the LLM (costs credit).
+2. M1 prompt (same text as intake v2) sometimes adds a generic filler question ("any specific amenities?"). Harmless; revisit if the evaluation shows it matters.
+3. ~~README §5 Python 3.11~~: fixed to 3.12 on 29 Nov.
 4. When a Pixxi **test account with synthetic data only** exists: run the unverified checks listed at the bottom of `docs/api_findings.md`.
 5. Update the thesis text per `docs/decisions.md` → "Thesis text to update" (notably: no-PUT is a design choice, not an API limit).
-6. User to configure git identity and make the first commit.
-7. Still unidentified: the "second flagged agent" (D6).
+6. ~~Git identity and first commit~~: done (4 commits by 9 Nov).
+7. "Second flagged agent" (D6): probably resolved by v4.4 (old Agent 1 and old M1 both became modules); confirm with the user.
+9. Proposal Table 3.4 still shows the old stage mix (30/35/20/15); the user fixes it in the documentation chat.
 8. Declared LLM for the final evaluation (OpenAI vs Claude) is still open; decide before step 10.
 
 ## 8. Session log
@@ -144,3 +153,11 @@ uv run python -m scripts.subscribe_webhooks                                     
   - Decisions recorded in `docs/decisions.md` (seed dataset, Agent 1 design, LLM inputs, confirmation prompt, idempotency, orchestrator, prompt versioning, prompt v2, spend control). `data/audit/` added to `.gitignore`.
 - Explained the whole thesis in plain language (user asked "explain like I'm a donkey").
 - **Built the live dashboard** (user chose Streamlit + simulate buttons): `ui/dashboard.py`, `ui/data.py`, 8 new offline tests (96 total), `scripts/dev_up.ps1`, Streamlit pinned in a `ui` dependency group (`default-groups = ["dev", "ui"]`). Verified end to end on spare ports 8011/8012 with Streamlit `AppTest`: a button click created a lead, Agent 1's note card and questions appeared, the feed showed `ADD_LEADS` accepted and the self-caused `ADD_LEAD_NOTE`/`UPDATE_LEADS` ignored; a human note was accepted with `no_route` (Agent 2 not built yet). Spend for the check ≈ $0.002. Logged LLM spend on this machine so far ≈ **$0.014**.
+
+### Session 3 — 2026-11-29
+- Read the new design pack (`CLAUDE.md`, `docs/design/`: design v4.4, gap list, plan to 5 Dec, evaluation batches) and explained the changes to the user: renaming (old Agent 1 → M1, old M1 → M2, agents 1–4), C9 observability, the four-step agent loop with abstain, supervisor orchestrator, three evaluation batches with expected answers written first. Deadline 5 Dec.
+- User decided: fake LLM in offline tests (follows the 9 Nov "never call the real model in tests" rule), reuse `LLMService(chat_model=...)`; batch A mix 25/30/20/25 (20 Nov decision); new prompt version instead of editing v1/v2; old `agent_1_intake` notes stay readable.
+- Removed the ` (1)` suffix from the `docs/design/` file names so they match `CLAUDE.md`.
+- **Gap 1:** `src/agents/intake.py` → `src/modules/profile_bootstrap.py` (`ProfileBootstrap`, `ProfileHypothesis`, `AGENT_ID = "m1_profile_bootstrap"`, `LEGACY_IDS`, `BOOTSTRAP_IDS`); new prompt `m1_profile_bootstrap_v1.md`; fixed route `ADD_LEADS` → M1; dashboard and scripts use the new name. Tests renamed (`test_profile_bootstrap.py`, `test_live_m1.py`).
+- **Gap 15 start:** `tests/fakes.py` `FakeChatModel`; new tests for the fake through the real service, an ADD_LEADS → M1 note run with the fake, and old `agent_1_intake` notes still counting as Layer 1. 101 offline tests pass. No LLM spend this session.
+- **Gap 14:** README §3 replaced with the pack section (+ terminology and note ids), §4 layout, §5 Python 3.12 and switchable LLM, §8 batch mix 25/30/20/25 and pointer to the gap list, fake-LLM rule; decisions.md rows for batch mix, renaming, fake LLM, and a thesis-text item for Table 3.4.

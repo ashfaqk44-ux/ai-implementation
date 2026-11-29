@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from src.agents.intake import AGENT_ID
+from src.modules.profile_bootstrap import AGENT_ID
 from src.audit.note import AgentNote
 from src.audit.store import MiddlewareStore
 from src.pixxi.models import PIXXI_TZ, Lead
@@ -55,11 +55,16 @@ def test_notes_split_ai_and_human(read_tools, write_client, mock_client):
     notes = lead_notes(read_tools, 900001)
     ai = [n for n in notes if n.ai is not None]
     human = [n for n in notes if n.ai is None]
-    assert len(ai) == 1 and ai[0].human_text.startswith("[AI agent_1_intake]")
+    assert len(ai) == 1 and ai[0].human_text.startswith(f"[AI {AGENT_ID}]")
     assert "pixxi-agent-note" not in ai[0].human_text
     assert any(n.text == "Called the client, budget firm." for n in human)
     assert has_layer1_note(notes)
     assert not has_layer1_note([n for n in notes if n.ai is None])
+
+
+def test_legacy_intake_note_counts_as_layer1(read_tools, write_client):
+    write_client.add_note(ai_note(900001, agent_id="agent_1_intake"))  # 9 Nov runs, old id
+    assert has_layer1_note(lead_notes(read_tools, 900001))
 
 
 def test_new_in_last_24h():

@@ -47,7 +47,7 @@ class AgentNote(BaseModel):
     input_signals: dict[str, Any] = Field(default_factory=dict)
     decision: dict[str, Any] = Field(default_factory=dict)
     rationale: str
-    # Optional asks for the real estate agent (e.g. Agent 1's details to confirm). Rendered
+    # Optional asks for the real estate agent (e.g. M1's details to confirm). Rendered
     # as a bullet list; left out of the JSON when empty so older notes keep the same shape.
     action_items: list[str] = Field(default_factory=list)
 

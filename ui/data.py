@@ -23,12 +23,12 @@ import httpx
 
 from src.audit.note import AgentNote, parse_message
 from src.config import Settings, get_settings
+from src.modules.profile_bootstrap import BOOTSTRAP_IDS  # M1 plus the legacy agent_1_intake id
 from src.pixxi.models import PIXXI_TZ, Lead
 from src.pixxi.read_tools import ReadTools
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SEED_ARRIVALS = PROJECT_ROOT / "data" / "synthetic" / "seed" / "arrivals.json"
-INTAKE_AGENT_ID = "agent_1_intake"
 
 # Real Pixxi allows 2,000 requests/hour: keep the dashboard's polling well below that.
 MIN_REFRESH_SECONDS = {"mock": 2, "real": 15}
@@ -70,7 +70,7 @@ def lead_notes(tools: ReadTools, lead_id: int) -> list[NoteView]:
 
 
 def has_layer1_note(notes: list[NoteView]) -> bool:
-    return any(n.ai is not None and n.ai.agent_id == INTAKE_AGENT_ID for n in notes)
+    return any(n.ai is not None and n.ai.agent_id in BOOTSTRAP_IDS for n in notes)
 
 
 def new_in_last(leads: list[Lead], hours: int = 24, now: datetime | None = None) -> int:

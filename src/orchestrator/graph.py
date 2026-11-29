@@ -5,9 +5,9 @@ A LangGraph StateGraph with three nodes:
     route  ->  run_agents  ->  commit  ->  END
       \\-> END (no route for this event)
 
-- route:      looks up the event in FIXED_ROUTES. Step 8 replaces this table with the
+- route:      looks up the event in FIXED_ROUTES. Gap 3 replaces this table with the
               supervisor LLM (D3: the LLM chooses, code enforces the rules).
-- run_agents: runs each routed agent and collects its AgentResult. An agent error stops the
+- run_agents: runs each routed agent or module (M1) and collects its AgentResult. An agent error stops the
               run before anything is written.
 - commit:     the single audited exit point. Code checks every note and reminder (right lead,
               right agent, AI-tagged) and posts it through the write client (C8). Agents never
@@ -39,7 +39,7 @@ log = logging.getLogger("pixxi.orchestrator")
 
 # Event -> agents to run, in order. Fixed route for step 4.
 FIXED_ROUTES: dict[str, list[str]] = {
-    "ADD_LEADS": ["agent_1_intake"],
+    "ADD_LEADS": ["m1_profile_bootstrap"],  # M1 first for a new lead
 }
 
 

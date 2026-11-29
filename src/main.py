@@ -13,7 +13,7 @@ import logging
 
 from fastapi import FastAPI
 
-from src.agents.intake import IntakeAgent
+from src.modules.profile_bootstrap import ProfileBootstrap
 from src.audit.store import MiddlewareStore
 from src.config import Settings, get_settings
 from src.ingest.webhook_receiver import create_app as create_receiver
@@ -33,7 +33,7 @@ def build_orchestrator(
     read_tools = read_tools or ReadTools(settings)
     write_client = write_client or WriteClient(store=store, settings=settings)
     llm = llm or LLMService(settings)
-    agents = {IntakeAgent.agent_id: IntakeAgent(llm, settings)}
+    agents = {ProfileBootstrap.agent_id: ProfileBootstrap(llm, settings)}
     return Orchestrator(read_tools, write_client, agents,
                         run_log=settings.eval_runs_dir / "orchestrator_runs.jsonl")
 

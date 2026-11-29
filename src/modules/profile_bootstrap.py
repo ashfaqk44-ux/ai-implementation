@@ -1,18 +1,20 @@
-"""Agent 1: lead intake and Layer 1 profile bootstrap (README section 3).
+"""M1 Profile bootstrap: Layer 1 profile for a new lead (design v4.4, section 2).
 
-Trigger: ADD_LEADS. Needs nothing from other agents.
+A reasoning module, not an agent: it always runs the same steps and has no loop of its own.
+C4 runs it first for a new lead (ADD_LEADS). It was "Agent 1 Intake" until the v4.4 renaming;
+notes written under the old id `agent_1_intake` are still recognised (LEGACY_IDS).
 
 Steps:
 1. Perceive: read the lead (lead/list search by id), the interested listing from the lead's
    `property` object (GET /pixxiapi/v1/{propertyId}), and the lead's activity logs.
-2. Skip if this agent already bootstrapped the lead (an earlier AI note from agent_1_intake),
+2. Skip if the lead was already bootstrapped (an earlier AI note from M1 or the old Agent 1),
    so a repeated or duplicated ADD_LEADS event never costs a second LLM call or a second note.
 3. Code extracts the portal facts, checks the listing price against the budget (+/- the
    configured tolerance) and lists missing fields. These are facts, not judgments.
 4. The LLM forms the hypothesis (buyer type, completion preference, financing, fit with
    the listing, confidence) and the questions the real estate agent should ask.
 5. Return one AI-tagged note (summary, rationale, questions, full audit JSON). The
-   orchestrator posts it; this agent never writes to Pixxi.
+   orchestrator posts it; this module never writes to Pixxi.
 
 Privacy and bias: the LLM never sees name, phone, e-mail, nationality, gender, birthdate or
 the assigned agent's details; only the fields listed in `portal_facts`.
@@ -32,8 +34,10 @@ from src.orchestrator.state import LeadState
 from src.pixxi.models import Lead, Listing
 from src.pixxi.read_tools import PixxiError, ReadTools
 
-AGENT_ID = "agent_1_intake"
-PROMPT_NAME = "agent_1_intake_v2"  # file in src/llm/prompts/; v1 kept for the audit trail
+AGENT_ID = "m1_profile_bootstrap"
+LEGACY_IDS = frozenset({"agent_1_intake"})  # notes from the 9 Nov runs, before the v4.4 renaming
+BOOTSTRAP_IDS = frozenset({AGENT_ID}) | LEGACY_IDS
+PROMPT_NAME = "m1_profile_bootstrap_v1"  # file in src/llm/prompts/; agent_1_intake_v1/v2 kept for the audit trail
 
 # Portal fields that matter for a Layer 1 profile; a None value is reported as missing.
 # Payment method and investor/end-user status do not apply to RENT leads.
@@ -49,7 +53,7 @@ PROFILE_FIELDS = {
 }
 
 
-class IntakeHypothesis(BaseModel):
+class ProfileHypothesis(BaseModel):
     """What the LLM returns (structured output)."""
 
     buyer_type: Literal["investor", "end_user", "unknown"] = Field(
@@ -142,14 +146,14 @@ def check_listing(lead: Lead, listing: Listing | None, tolerance: float) -> dict
 def already_bootstrapped(tools: ReadTools, lead_id: int) -> bool:
     for log in tools.iter_activity_logs(lead_id, log_type="Note"):
         note = parse_message(log.message)
-        if note is not None and note.agent_id == AGENT_ID:
+        if note is not None and note.agent_id in BOOTSTRAP_IDS:
             return True
     return False
 
 
 def build_note(
     lead: Lead,
-    hypothesis: IntakeHypothesis,
+    hypothesis: ProfileHypothesis,
     facts: dict[str, Any],
     listing: dict[str, Any] | None,
     check: dict[str, Any],
@@ -192,7 +196,7 @@ def build_note(
     )
 
 
-class IntakeAgent:
+class ProfileBootstrap:
     agent_id = AGENT_ID
 
     def __init__(self, llm: LLMService, settings: Settings | None = None):
@@ -203,11 +207,11 @@ class IntakeAgent:
     def run(self, state: LeadState, tools: ReadTools, *, run_id: str, scenario_id: str | None = None) -> AgentResult:
         lead_id = state["lead_id"]
         if already_bootstrapped(tools, lead_id):
-            return AgentResult(state_updates={"agent_1": "skipped: lead already has a Layer 1 note"})
+            return AgentResult(state_updates={"m1": "skipped: lead already has a Layer 1 note"})
 
         lead = tools.find_lead(lead_id)
         if lead is None:
-            return AgentResult(state_updates={"agent_1": f"skipped: lead {lead_id} not found"})
+            return AgentResult(state_updates={"m1": f"skipped: lead {lead_id} not found"})
 
         listing: Listing | None = None
         listing_ref = (lead.interested_property or {}).get("id")
@@ -225,7 +229,7 @@ class IntakeAgent:
         hypothesis, record = self.llm.structured(
             self.prompt,
             {"portal_facts": facts, "listing": listing_info, "listing_check": check, "missing_fields": missing},
-            IntakeHypothesis,
+            ProfileHypothesis,
             run_id=run_id,
             agent_id=AGENT_ID,
             scenario_id=scenario_id,
@@ -235,5 +239,5 @@ class IntakeAgent:
         profile = {"layer": 1, **note.decision, "missing_fields": missing, "listing_check": check["result"]}
         return AgentResult(
             notes=[note],
-            state_updates={"layer": 1, "profile": profile, "agent_1": "bootstrapped"},
+            state_updates={"layer": 1, "profile": profile, "m1": "bootstrapped"},
         )

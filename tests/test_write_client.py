@@ -9,7 +9,7 @@ from src.pixxi.write_client import WRITE_PATHS, UntaggedWriteError, WriteClient
 
 
 def note(lead_id=900001) -> AgentNote:
-    return AgentNote(agent_id="agent_1_intake", run_id="test-0001", lead_id=lead_id,
+    return AgentNote(agent_id="m1_profile_bootstrap", run_id="test-0001", lead_id=lead_id,
                      summary="Layer 1 profile created", input_signals={"source": "PROPERTY_FINDER"},
                      decision={"layer": 1}, rationale="Built from portal fields and the referenced listing.")
 
@@ -26,10 +26,10 @@ def test_note_is_posted_tagged(write_client, mock_app, read_tools, store, settin
     logs = read_tools.list_activity_logs(900001).items
     assert len(logs) == 1
     parsed = parse_message(logs[0].message)
-    assert parsed is not None and parsed.ai_generated and parsed.agent_id == "agent_1_intake"
+    assert parsed is not None and parsed.ai_generated and parsed.agent_id == "m1_profile_bootstrap"
     assert [w["kind"] for w in store.writes()] == ["note"]
     audit = [json.loads(l) for l in settings.audit_log.read_text(encoding="utf-8").splitlines()]
-    assert audit[0]["kind"] == "note" and audit[0]["agent_id"] == "agent_1_intake"
+    assert audit[0]["kind"] == "note" and audit[0]["agent_id"] == "m1_profile_bootstrap"
 
 
 def test_reminder_is_posted_tagged_and_linked_to_lead(write_client, mock_app):

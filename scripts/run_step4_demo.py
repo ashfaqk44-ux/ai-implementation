@@ -1,7 +1,7 @@
-"""Step 4 demo: new synthetic leads arrive, Agent 1 writes a Layer 1 bootstrap note for each.
+"""Step 4 demo: new synthetic leads arrive, M1 (profile bootstrap) writes a Layer 1 note for each.
 
 Runs everything in one process (no servers needed): the mock Pixxi loaded with the seed
-dataset, the webhook receiver, the fixed-route orchestrator and Agent 1 with the REAL LLM
+dataset, the webhook receiver, the fixed-route orchestrator and M1 with the REAL LLM
 from .env. Each arrival makes one LLM call (about 1-2K tokens; well under 1 cent with
 gpt-4.1-mini).
 

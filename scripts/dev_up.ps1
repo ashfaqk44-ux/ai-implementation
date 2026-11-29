@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\dev_up.ps1
 #
 # Stop everything by closing the windows (or Ctrl+C in each). New leads created from the dashboard
-# make Agent 1 call the LLM (about $0.0008 each).
+# make M1 (profile bootstrap) call the LLM (about $0.0008 each).
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
