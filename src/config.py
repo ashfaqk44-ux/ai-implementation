@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # --- Domain thresholds ---
     dormancy_days: int = 30
     budget_tolerance: float = 0.10  # +/- 10 percent, Section 3.12
+    # M2 response prioritisation. Off = the baseline used in the evaluation's "without M2" runs:
+    # every lead gets the same standard window and no LLM call (README section 9).
+    m2_enabled: bool = True
+    m2_baseline_window_hours: int = Field(default=24, ge=1)
 
     # --- Paths ---
     data_dir: Path = PROJECT_ROOT / "data"

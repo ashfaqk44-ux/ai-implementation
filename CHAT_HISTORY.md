@@ -28,9 +28,10 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | 2. C9 observability skeleton (tracer, `trace_events`, traced wrappers, export) | ✅ Done 29 Nov (not committed yet; the user commits) |
 | 3. Supervisor orchestrator (rules in `policy.py`, LLM chooses among allowed options) | ✅ Done 29 Nov (not committed yet; the user commits) |
 | 4. Agent loop base (`BaseAgent` in `src/agents/loop.py`) | ✅ Done 29 Nov (not committed yet; the user commits) |
-| 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 154 offline tests + 1 live |
-| **7. M2 Response prioritisation (one structured LLM call: priority, contact window, rationale)** | **⏭ NEXT** |
-| 5, 6, 8–13 | Not started (Agents 1–4, scheduler, batches, harness, Trace page) |
+| 7. M2 Response prioritisation (`src/modules/prioritisation.py`) | ✅ Done 29 Nov (not committed yet; the user commits) |
+| 15. Tests (fake LLM in `tests/fakes.py`) | ◐ Ongoing; 171 offline tests + 1 live |
+| **5. Agent 1 Qualification (human notes → Layer 2 profile, on `BaseAgent`)** | **⏭ NEXT** |
+| 6, 8–13 | Not started (Agents 2–4, scheduler, batches, harness, Trace page) |
 
 ## 3. Decisions made by the user (do not re-ask)
 
@@ -65,6 +66,7 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `src/llm/prompts/` | Versioned prompt files, never edited once used: `agent_1_intake_v1.md`, `agent_1_intake_v2.md` (both superseded), `m1_profile_bootstrap_v1.md` (current, same text as intake v2) |
 | `src/modules/profile_bootstrap.py` | **M1 Profile bootstrap** (was `src/agents/intake.py`, Agent 1 Intake; renamed 29 Nov): code computes portal facts, listing price-vs-budget check (±10 %), missing fields; LLM returns `IntakeHypothesis`; returns one note whose `action_items` are questions for the real estate agent. Skips leads it already bootstrapped (also under the old id `agent_1_intake`). The LLM never sees name/contact/nationality/gender |
 | `src/orchestrator/graph.py` | C4 **supervisor** loop (start → supervisor ⇄ run_agent → commit). Code applies the rules first; the supervisor LLM (`c4_supervisor_v1.md`, `SupervisorChoice`) is asked only when there is a real choice; invalid answers refused; one retry then abstain. One tracer per run, traced tools/LLM to agents (`run(..., llm=)`); a trace failure stops the run |
+| `src/modules/prioritisation.py` | **M2**: `priority_inputs` (code facts, no personal fields), `agent_workload`, `ResponsePrioritisation.assess(inputs, run_id=, llm=, tracer=)` → `PriorityResult` (`as_decision()`); `enforce_rules` keeps windows in `TIER_WINDOWS`; `M2_ENABLED=false` = baseline (24 h, no LLM). Prompt `m2_prioritisation_v1.md` |
 | `src/agents/loop.py` | **`BaseAgent`** for Agents 1–4: perceive → up to 4 × (reason: read / propose / abstain) → check → act. Subclass sets `agent_id`, `Proposal`, `PROMPT_NAME`, `read_menu` (`ReadOption`), implements `perceive`, `check`, `act`. Prompt placeholders: `$facts $observations $read_menu $history $steps_left`. One retry, then abstain; traced as `decision`/`loop` |
 | `src/orchestrator/policy.py` | C4 rules in code: `POLICY` (`AgentSpec` per agent/module: events, preconditions, `first_for`), `RunFacts` (lazy facts via C4's traced reads), `candidates`, `eligible`. New agents need a spec here or the orchestrator refuses them | as LangGraph: route → run_agents → commit. Commit checks lead/agent of every write; an error writes nothing. Logs `eval/runs/orchestrator_runs.jsonl` |
 | `src/main.py` | `create_app()` = receiver wired to the orchestrator (`uvicorn src.main:create_app --factory`) |
@@ -76,7 +78,7 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | `ui/dashboard.py`, `ui/data.py` | **Live Streamlit dashboard** (http://localhost:8501): metrics (leads, new in 24 h, AI notes, LLM calls/spend), leads table with Layer 1 status, lead detail with AI note cards and human notes, webhook feed (accepted/ignored + reason), orchestrator runs. Sidebar buttons (mock only): new lead arrives, agent logs a note, reset. `ui/data.py` holds the testable data functions |
 | `scripts/dev_up.ps1` | Runs the offline tests (stops if any fail; `-SkipTests` skips them), then starts mock (seed data) + receiver/orchestrator + subscriptions + dashboard in separate windows; refuses if ports 8001/8002/8501 are busy |
 | `pyproject.toml`, `uv.lock` | Pinned dependencies, pytest config (`live` marker deselected by default) |
-| `tests/` | 140 offline tests + 1 `live` test (`test_live_m1.py`); C9 tests in `test_observability.py`; supervisor tests in `test_supervisor.py`; loop tests in `test_agent_loop.py` (demo agent, test prompt in `tests/prompts/`). `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator; `fakes.py` has `FakeChatModel` (scripted answers, records what the LLM was sent) |
+| `tests/` | 140 offline tests + 1 `live` test (`test_live_m1.py`); C9 tests in `test_observability.py`; supervisor tests in `test_supervisor.py`; loop tests in `test_agent_loop.py` (demo agent, test prompt in `tests/prompts/`); M2 tests in `test_prioritisation.py`. `conftest.py` wires mock → receiver; `make_pipeline` wires seed mock → receiver → orchestrator; `fakes.py` has `FakeChatModel` (scripted answers, records what the LLM was sent) |
 | `CLAUDE.md`, `docs/design/` | Instructions for the coding assistant and the v4.4 design pack (design, gap list, plan to 5 Dec, evaluation batches, drawio diagrams) |
 | `docs/` | `pixxi_openapi.yaml`, `api_findings.md`, `decisions.md` (incl. "Thesis text to update") |
 
@@ -127,8 +129,9 @@ uv run python -m scripts.subscribe_webhooks                                     
 
 ## 7. Open items / next steps
 
-1. **Next: gap 7**, M2 response prioritisation (`src/modules/prioritisation.py` + prompt), then gap 5 Agent 1 Qualification on `BaseAgent`, per the plan for 30 Nov, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
+1. **Next: gap 5**, Agent 1 Qualification on `BaseAgent` (`src/agents/qualification.py` + prompt; runs only when a human note exists), then gap 6 Agent 2 Scoring (calls M2), per the plan, following `plan_to_5_dec.md` and its cut list. The Trace page in the dashboard is gap 13.
 1a. Gap 11 (three batches) replaces old step 5. **Ask the user** whether human notes are generated by template (free) or by the LLM (costs credit).
+1b. **With gap 6 (Agent 2 calls M2), also show priority in the dashboard** (user asked 29 Nov; agreed to do it then): `ui/data.py` `latest_priority(notes)` (newest AI note with `priority_tier`), a "Priority" column in `lead_row` (`🔴 urgent · 3 h` / `🟡 standard · 24 h` / `🟢 low · 72 h` / `—`), a priority badge on note cards in `ui/dashboard.py` (tier, contact window, "baseline" when M2 is off, reassignment-suggested flag), sort urgent first, and tests in `tests/test_dashboard_data.py`.
 2. M1 prompt (same text as intake v2) sometimes adds a generic filler question ("any specific amenities?"). Harmless; revisit if the evaluation shows it matters.
 3. ~~README §5 Python 3.11~~: fixed to 3.12 on 29 Nov.
 4. When a Pixxi **test account with synthetic data only** exists: run the unverified checks listed at the bottom of `docs/api_findings.md`.
@@ -177,3 +180,5 @@ uv run python -m scripts.subscribe_webhooks                                     
 - **Gap 4 (agent loop):** `src/agents/loop.py` (`BaseAgent`, `LoopContext`, `ReadOption`, `decision_model`); orchestrator passes `tracer=` to agents; M1 accepts and ignores it. 14 new tests in `tests/test_agent_loop.py`; 154 offline tests pass. No LLM spend.
 - User asked whether finishing the gaps means everything is done: no. The gaps build the system and the evaluation tooling; still separate: running batches A/B/C, human rubric scoring (re-engagement 1-5, recommendation relevance), choosing the declared model, thesis writing and Table 3.4 / proposal fixes, slides and demo recording.
 - `scripts/dev_up.ps1` now runs `uv run pytest -q` before starting anything (user request); `-SkipTests` switch. Failure path verified (exit 1, no windows).
+- User committed gap 4 and the dev_up test step (`2555733`).
+- **Gap 7 (M2):** `src/modules/prioritisation.py`, prompt `m2_prioritisation_v1.md`, settings `m2_enabled` / `m2_baseline_window_hours`. 17 new tests in `tests/test_prioritisation.py`; 171 offline tests pass. No LLM spend. Limitation noted: workload = count of active leads (no "queued high-priority" count yet).
