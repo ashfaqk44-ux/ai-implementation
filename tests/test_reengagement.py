@@ -276,3 +276,11 @@ def test_every_agent_note_records_the_update_time_it_saw(run_agent):
 
     result, _, _ = run_agent()
     assert result.notes[0].input_signals[LEAD_UPDATE_SEEN]
+
+
+def test_unexpected_personalisation_value_is_sent_back_not_crashed(run_agent):
+    odd = propose(personalisation_used=["budget range"])  # not a known value
+    result, fake, llm = run_agent(odd, propose())
+    assert result.notes and all(r.ok for r in llm.records)  # parsed fine; code check sent it back
+    sent = str(fake.calls[1])
+    assert "budget range" in sent and "is claimed but that fact is not available" in sent

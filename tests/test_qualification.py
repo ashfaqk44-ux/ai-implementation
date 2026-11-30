@@ -197,3 +197,21 @@ def test_agent_1_is_registered_in_the_app(settings, store):
 
     orch = build_orchestrator(settings, store)
     assert AGENT_ID in orch.agents and "m1_profile_bootstrap" in orch.agents
+
+
+def test_evidence_for_an_unexpected_field_no_longer_discards_the_answer(run_agent):
+    """First real evaluation run (batch A): the LLM added evidence for a field outside the list
+    (e.g. intent_level); the strict type rejected the whole valid answer 18 times. Now it is ignored."""
+    answer = propose()
+    answer["proposal"]["evidence"].append({"field": "intent_level", "quote": "budget up to 4.5M"})
+    result, _, llm = run_agent(answer)
+    (note,) = result.notes
+    assert llm.calls_made == 1 and llm.records[0].ok  # accepted on the first try
+    assert note.input_signals["evidence_ignored"] == ["intent_level"]
+    assert all(e["field"] != "intent_level" for e in note.input_signals["evidence"])
+
+
+def test_ignored_evidence_cannot_stand_in_for_a_required_quote():
+    p = QualificationProposal(**profile(evidence=[{"field": "intent", "quote": "Confirmed cash buyer"}]))
+    problems = check_profile(p, [NOTE], "BUY")
+    assert any("financing is given as confirmed but has no quote" in x for x in problems)

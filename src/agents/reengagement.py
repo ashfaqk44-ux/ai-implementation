@@ -58,7 +58,10 @@ class DraftProposal(BaseModel):
     message: str = Field(description="The draft, 2-5 sentences, written as the real estate agent. "
                                      "Address the client as {first_name}; the agent fills it in")
     hook: str = Field(description="One sentence: why getting in touch now makes sense")
-    personalisation_used: list[Personalisation] = Field(description="Which facts about the lead the draft uses")
+    # Plain strings, checked by code (check_draft: only facts available for the lead), so one unexpected
+    # value cannot throw the whole draft away (see Agent 1's evidence fix).
+    personalisation_used: list[str] = Field(
+        description="Which facts about the lead the draft uses, from: " + ", ".join(Personalisation.__args__))
     headline: str = Field(description="One line, max 90 characters")
 
 

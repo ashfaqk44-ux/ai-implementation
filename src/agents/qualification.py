@@ -40,7 +40,10 @@ EVIDENCE_FIELDS = ("purpose", "budget", "budget_flexibility", "timeline", "finan
 
 
 class Evidence(BaseModel):
-    field: Literal["purpose", "budget", "budget_flexibility", "timeline", "financing", "motivation"]
+    # A plain string, checked by code: in the first real evaluation run the LLM sometimes added evidence
+    # for a field outside the list (for example the intent), and a strict type threw the whole valid
+    # answer away (18 failed calls). Evidence for other fields is now ignored and counted instead.
+    field: str = Field(description="One of: " + ", ".join(EVIDENCE_FIELDS))
     quote: str = Field(description="Exact words copied from a human note or a contact/viewing log")
 
 
@@ -83,12 +86,17 @@ def confirmed_fields(p: QualificationProposal) -> list[str]:
     return fields
 
 
+def used_evidence(p: QualificationProposal) -> list[Evidence]:
+    """Evidence for the profile fields; items for any other field are ignored (and counted in the note)."""
+    return [ev for ev in p.evidence if ev.field in EVIDENCE_FIELDS]
+
+
 def check_profile(p: QualificationProposal, corpus: list[str], client_type: str | None) -> list[str]:
     """Code checks of a proposed Layer 2 profile. `corpus` = the texts the agent has seen."""
     problems: list[str] = []
     texts = [_norm(t) for t in corpus]
     quoted = {}
-    for ev in p.evidence:
+    for ev in used_evidence(p):
         quote = _norm(ev.quote)
         if not quote or not any(quote in t for t in texts):
             problems.append(f"evidence for {ev.field} is not a quote from the notes: {ev.quote!r}")
@@ -218,7 +226,8 @@ class QualificationAgent(BaseAgent[QualificationProposal]):
                 "note_ids": note_ids,
                 "notes_used": len(ctx.facts["human_notes"]),
                 "reads": sorted(ctx.observations),
-                "evidence": [e.model_dump() for e in proposal.evidence],
+                "evidence": [e.model_dump() for e in used_evidence(proposal)],
+                "evidence_ignored": [e.field for e in proposal.evidence if e.field not in EVIDENCE_FIELDS],
                 "loop_steps": ctx.step,
                 LEAD_UPDATE_SEEN: seen_update_time(ctx.facts["_lead"]),
                 "prompt": self.prompt.ref,
