@@ -1,6 +1,9 @@
 """Live dashboard: see, step by step, what the system does with each lead, and why.
 
 Tabs:
+- My day: the landing page for a real estate agent (who to call first, drafts to send, listing
+  matches, questions to confirm, new leads, reminders, where the AI was not sure), with an optional
+  "Behind the scenes" panel on the right: the newest run's flow top to bottom and a live log.
 - What's happening: pick a run (one Pixxi webhook or scheduled check) and read its story: a flow
   diagram of the components it went through, then numbered plain-English steps built from the C9
   trace (who read what, what the LLM was asked, what code validated, what was written).
@@ -18,11 +21,14 @@ exactly as it would to real Pixxi webhooks.
 from __future__ import annotations
 
 import sys
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # `streamlit run` only adds ui/
 
 import streamlit as st  # noqa: E402
+from streamlit.errors import StreamlitAPIException  # noqa: E402
 
 from src.pixxi.read_tools import PixxiError, ReadTools  # noqa: E402
 from ui.data import (  # noqa: E402
@@ -50,11 +56,48 @@ from ui.data import (  # noqa: E402
     scheduler_status,
     service_up,
 )
-from ui.story import EVENTS, NAMES, build_flow, build_story, flow_html, read_runs, read_trace, run_label, run_summary  # noqa: E402
+from src.agents.loop import MAX_STEPS  # noqa: E402
+from ui.my_day import NOTE_KINDS, build_my_day, countdown, describe_lead, human_note_text  # noqa: E402
+from ui.story import (  # noqa: E402
+    EVENTS,
+    RULE_BADGE,
+    agent_loops,
+    build_flow,
+    build_story,
+    flow_html,
+    flow_html_vertical,
+    llm_today,
+    log_entries,
+    read_runs,
+    read_trace,
+    recent_abstentions,
+    recent_lead_ids,
+    replay_frames,
+    run_label,
+    run_summary,
+)
 
 STATUS_LEADS = 15  # in mock mode, check the Layer 1 note status of the newest N leads
+MY_DAY_LEADS = {"mock": 40, "real": 15}  # leads whose notes the My day tab reads (real Pixxi: rate limit)
 
-st.set_page_config(page_title="Pixxi Agents: live view", page_icon="🏠", layout="wide")
+st.set_page_config(page_title="Pixxi Agents: live view", page_icon="🏠", layout="wide",
+                   initial_sidebar_state="collapsed")
+
+# The sidebar (Demo controls) starts closed. Make the button that opens it easy to see: a solid
+# pill with a label instead of Streamlit's small grey arrow. The test id is Streamlit 1.67's.
+st.markdown("""
+<style>
+[data-testid="stExpandSidebarButton"] {
+    background: #ff4b4b; border-radius: 999px; padding: 4px 14px 4px 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+[data-testid="stExpandSidebarButton"]:hover { background: #e03a3a; }
+[data-testid="stExpandSidebarButton"] * { color: #fff !important; }
+[data-testid="stExpandSidebarButton"]::after {
+    content: "Demo controls"; color: #fff; font-weight: 600; font-size: 14px; margin-left: 4px;
+}
+</style>
+""", unsafe_allow_html=True)
 
 
 @st.cache_resource
@@ -86,7 +129,8 @@ with st.sidebar:
     floor = MIN_REFRESH_SECONDS["mock" if is_mock else "real"]
     refresh = st.slider("Refresh every (seconds)", floor, 60, max(3, floor))
 
-    st.header("Simulate")
+    st.header("Demo controls")
+    st.caption("These buttons stand in for Pixxi events. A real estate agent would not see them.")
     if not is_mock:
         st.info("Simulation is only available against the mock.")
     else:
@@ -161,6 +205,288 @@ st.title("🏠 Pixxi Agents: what is happening")
 STATUS_COLOR = {"ok": "", "info": "", "warn": ":orange", "error": ":red"}
 
 
+# -- my day: the landing page for a real estate agent (auto-refreshing) -----------------------
+def _greeting() -> str:
+    hour = datetime.now().hour
+    return "morning" if hour < 12 else "afternoon" if hour < 18 else "evening"
+
+
+def _lead_label(lead_id: int, by_id: dict, fresh: set[int]) -> str:
+    text = f"**Lead {lead_id}**"
+    desc = describe_lead(by_id.get(lead_id))
+    if desc:
+        text += f" · {desc}"
+    if lead_id in fresh:
+        text += " · ✨ :blue[just updated by the AI]"
+    return text
+
+
+def log_call_box(lead_id: int, section: str, questions: list[str] | None = None) -> None:
+    """Where the real estate agent logs what the client said. Logging a note fires ADD_LEAD_NOTE, so
+    Agent 1 builds the Layer 2 profile and Agent 2 re-scores. On the mock this stands in for Pixxi's own
+    note box; on real Pixxi the note is logged in Pixxi (the middleware only writes AI-tagged notes)."""
+    with st.expander("📞 Log the call or chat"):
+        if not is_mock:
+            st.caption("Log the call in Pixxi. Agent 1 picks it up from the ADD_LEAD_NOTE webhook.")
+            return
+        with st.form(f"log_{section}_{lead_id}", clear_on_submit=True):
+            kind = st.radio("Type", list(NOTE_KINDS), horizontal=True, key=f"kind_{section}_{lead_id}")
+            hint = ("Cover: " + " ".join(questions)) if questions else \
+                "Budget firm at 1.5M, wants handover in 2027, mortgage pre-approved."
+            text = st.text_area("What the client said", placeholder=hint, height=120,
+                                help="Paste a transcript or write a summary. Names are removed before the LLM sees it.")
+            if st.form_submit_button("Log note → Agent 1", disabled=not pixxi_ok) and text.strip():
+                try:
+                    mock.human_note(lead_id, human_note_text(kind, text))
+                    st.toast(f"Note logged on lead {lead_id}. Agent 1 (qualification), then Agent 2 "
+                             "(re-score), will update this page in a few seconds.")
+                except Exception as exc:
+                    st.error(f"Could not log the note: {exc}")
+
+
+def my_day_main(fresh: set[int]) -> None:
+    if not pixxi_ok:
+        st.error("Pixxi (mock) is not reachable, so there is nothing to show yet.")
+        return
+    try:
+        leads, _ = fetch_leads(tools, size=MY_DAY_LEADS["mock" if is_mock else "real"])
+        notes = {l.id: lead_notes(tools, l.id) for l in leads}
+    except PixxiError as exc:
+        st.error(f"Could not read leads: {exc}")
+        return
+    try:
+        reminders = tools.list_reminders(size=50).items
+    except PixxiError:
+        reminders = []
+    by_id = {l.id: l for l in leads}
+    day = build_my_day(leads, notes, reminders)
+    counts = day.counts()
+    open_questions = {q.lead_id for q in day.to_confirm}
+
+    st.markdown(f"#### Good {_greeting()}. Here is what the AI has prepared for you.")
+    c = st.columns(4)
+    c[0].metric("🔴 Urgent leads", counts["urgent"])
+    c[0].markdown("[Call these first ↓](#call-these-first)")
+    c[1].metric("✉️ Drafts waiting", counts["drafts"])
+    c[1].markdown("[Drafts ↓](#drafts-ready-for-you-to-send)")
+    c[2].metric("🏢 Listing matches", counts["matches"])
+    c[2].markdown("[Matches ↓](#new-listing-matches)")
+    c[3].metric("📝 To confirm", counts["to_confirm"])
+    c[3].markdown("[Questions ↓](#please-confirm-with-the-client)")
+
+    st.subheader("Call these first", anchor="call-these-first")
+    st.caption("Ordered by M2 priority, then by time left. Score and reasons from Agent 2.")
+    if not day.call_first:
+        st.info("No urgent or standard leads scored yet.")
+    for item in day.call_first[:10]:
+        with st.container(border=True):
+            icon = "🔴" if item.tier == "urgent" else "🟡"
+            when = countdown(item.hours_left)
+            late = item.hours_left is not None and item.hours_left < 0
+            st.markdown(f"{icon} {_lead_label(item.lead_id, by_id, fresh)}  \n"
+                        f"**{item.tier}** · contact within {item.hours} h · "
+                        + (f":red[**{when}**]" if late else f"**{when}**")
+                        + (f" · score **{item.score}**" if item.score is not None else ""))
+            if item.why:
+                st.markdown("Why: " + " · ".join(item.why))
+            if item.reassignment:
+                st.caption("⚠️ Agent 2 suggests a reassignment. A human decides; the system never reassigns.")
+            if item.lead_id in open_questions:  # one box per lead: the one next to the questions
+                st.markdown("📞 Open questions for this lead: [log the call there ↓](#please-confirm-with-the-client)")
+            else:
+                log_call_box(item.lead_id, "call")
+
+    st.subheader("Drafts ready for you to send", anchor="drafts-ready-for-you-to-send")
+    st.caption("Agent 3 drafts for dormant leads. Copy, edit and send it yourself: the system never contacts the client.")
+    if not day.drafts:
+        st.info("No drafts waiting.")
+    for d in day.drafts[:10]:
+        with st.container(border=True):
+            st.markdown(f"✉️ {_lead_label(d.lead_id, by_id, fresh)} · via **{d.channel or '—'}**  \n{d.summary}")
+            st.code(d.draft, language=None, wrap_lines=True)
+
+    st.subheader("New listing matches", anchor="new-listing-matches")
+    st.caption("Agent 4: listings within the lead's budget tolerance (checked by code, explained by the LLM).")
+    if not day.matches:
+        st.info("No listing matches yet. Try **🏢 New listing published** in the Demo controls.")
+    for m in day.matches[:10]:
+        with st.container(border=True):
+            st.markdown(f"🏢 {_lead_label(m.lead_id, by_id, fresh)}  \n**{m.summary}**")
+            st.markdown("\n".join(f"- {line}" for line in m.items))
+
+    st.subheader("Please confirm with the client", anchor="please-confirm-with-the-client")
+    st.caption("Open questions from Agent 1 (or M1 for a new lead). Ask them on the call, then log the call "
+               "summary or transcript below: Agent 1 qualifies the lead from it. The questions drop off once "
+               "a note is logged.")
+    if not day.to_confirm:
+        st.info("Nothing to confirm.")
+    for q in day.to_confirm[:10]:
+        with st.container(border=True):
+            st.markdown(f"📝 {_lead_label(q.lead_id, by_id, fresh)}  \n{q.summary}")
+            st.markdown("\n".join(f"- {line}" for line in q.items))
+            log_call_box(q.lead_id, "confirm", q.items)
+
+    st.subheader("The AI was not sure: your call")
+    st.caption("Runs where an agent asked the LLM and then chose to abstain instead of guessing. "
+               "Abstaining is a designed outcome, not a failure.")
+    abstentions = recent_abstentions(settings.state_db, limit=5)
+    if not abstentions:
+        st.info("No abstentions recently.")
+    for a in abstentions:
+        st.markdown(f"⏸️ `{(a['ts'] or '')[11:16]} UTC` · {a['who']}"
+                    + (f" · {_lead_label(a['lead_id'], by_id, fresh)}" if a.get("lead_id") is not None else "")
+                    + f"  \n_{a['reason']}_")
+
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.subheader("New leads today")
+        if not day.new_today:
+            st.info("No new leads in the last 24 h.")
+        for n in day.new_today[:10]:
+            st.markdown(f"🆕 {_lead_label(n.lead_id, by_id, fresh)}  \n{n.summary}")
+    with right:
+        st.subheader("Reminders due today")
+        if not day.reminders:
+            st.info("No reminders due today.")
+        for r in day.reminders[:10]:
+            st.markdown(f"⏰ `{r.reminder_start_time:%H:%M}` · {r.title or 'Reminder'}"
+                        + (f" · lead {r.object_id}" if r.object_id else ""))
+
+    st.divider()
+    st.caption("🔒 The AI never contacts clients · never reassigns leads · every AI note is tagged and audited "
+               "(one C9 trace per run).")
+
+
+REPLAY_SECONDS = 0.9  # pause between replay frames
+
+
+def render_loops(loops: list, wide: bool) -> None:
+    """Agent loop cards: one per agent, one row per lap (read → reason → check → act/abstain)."""
+    if not loops:
+        st.caption("No agent loop in this run (only modules or the orchestrator ran, or code stopped early).")
+        return
+    icon = {"acted": "✅", "abstained": "⏸️", "error": "⚠️", "running": "🔄"}
+    for loop in loops:
+        llm_laps = sum(1 for lap in loop.laps if lap.llm)
+        st.markdown(f"**{loop.who}** · {llm_laps} lap(s) of max {MAX_STEPS}  \n"
+                    f"{icon.get(loop.outcome, '')} {loop.outcome_text}")
+        if wide:
+            st.dataframe([{"Lap": lap.step or "pre", "🤖 LLM decided": lap.decided, "LLM's reason": lap.reason,
+                           "🛡️ Code check": lap.check, "Result": lap.result} for lap in loop.laps],
+                         hide_index=True, width="stretch")
+            continue
+        for lap in loop.laps:
+            st.markdown(f"**{lap.step or 'pre'}** · {lap.decided}  \n&nbsp;&nbsp;{lap.check} · {lap.result}")
+            if lap.reason or lap.problems:
+                with st.expander(f"Lap {lap.step or 'pre'} details"):
+                    st.markdown(f"🤖 LLM's reason: _{lap.reason}_" if lap.llm else f"Code: _{lap.reason}_")
+                    for problem in lap.problems:
+                        st.markdown(f"- ❌ {problem}")
+
+
+def _rerun_panel() -> None:
+    """Rerun only the right panel. Streamlit allows that only while the panel is running on its own
+    (a click in it, or its timer); during a full page run, the panel's timer picks the replay up."""
+    try:
+        st.rerun(scope="fragment")
+    except StreamlitAPIException:
+        pass
+
+
+@st.fragment(run_every=refresh)
+def behind_the_scenes() -> None:
+    usage = llm_today(settings.state_db, datetime.now(timezone.utc).date().isoformat())
+    st.markdown(f"**Behind the scenes**  \n🤖 Today: **{usage['calls']}** LLM calls · "
+                f"**${usage['cost_usd']:.4f}** ({settings.llm_model})")
+    leads_seen = list(dict.fromkeys(r["lead_id"] for r in read_runs(settings.state_db, limit=200)
+                                    if r["lead_id"] is not None))
+    pick = st.selectbox("Show", ["All leads", *leads_seen], key="bts_lead",
+                        format_func=lambda x: x if x == "All leads" else f"Lead {x}")
+    lead_id = None if pick == "All leads" else pick
+    runs = read_runs(settings.state_db, lead_id=lead_id, limit=20)
+    with st.container(height=900, border=True):  # fixed height = scrolls on its own
+        if not runs:
+            st.caption("Nothing has happened yet. Use the Demo controls in the left sidebar.")
+            return
+        replay = st.session_state.get("replay")
+        trace_id = replay["trace"] if replay else runs[0]["trace_id"]
+        events = read_trace(settings.state_db, trace_id)
+        label = next((run_label(r) for r in runs if r["trace_id"] == trace_id), trace_id)
+        st.markdown(f"**{'Replaying' if replay else 'Newest run'}{'' if lead_id is None else f' for lead {lead_id}'}**"
+                    f"  \n{label}")
+        if replay:
+            frames = replay_frames(events)
+            i = min(replay["i"], len(frames) - 1)
+            if st.button("■ Stop replay", key="replay_stop"):
+                st.session_state.pop("replay", None)
+                _rerun_panel()
+                return
+            shown = events[:frames[i]]
+            st.progress((i + 1) / len(frames), text=f"Step {i + 1} of {len(frames)}")
+            now = build_story(shown)[-1]
+            st.info(f"{now.icon} {now.text}" + (" · 🤖 LLM" if now.llm else ""))
+        else:
+            shown = events
+            if st.button("▶ Replay this run", key="replay_start",
+                         help="Steps through the run about once a second, so you can watch each agent's loop."):
+                st.session_state["replay"] = {"trace": trace_id, "i": 0}
+                _rerun_panel()
+        summary = run_summary(shown)
+        st.markdown(flow_html_vertical(build_flow(shown)), unsafe_allow_html=True)
+        if not replay:
+            st.caption(f"Outcome: {summary['outcome'] or 'running…'} · {summary['llm_calls']} LLM call(s) · "
+                       f"${summary['cost_usd']:.4f}")
+        st.divider()
+        st.markdown("**Agent loops** (read → reason → check → act/abstain, max 4 laps)")
+        render_loops(agent_loops(shown), wide=False)
+        if replay:  # next frame, then this fragment runs again; at the end the replay switches off
+            if i + 1 < len(frames):
+                st.session_state["replay"] = {**replay, "i": i + 1}
+            else:
+                st.session_state.pop("replay", None)
+            time.sleep(REPLAY_SECONDS)
+            _rerun_panel()
+        st.divider()
+        st.markdown("**Live log** (newest run first)")
+        for entry in log_entries(settings.state_db, runs=6, lead_id=lead_id):
+            st.markdown(f"**{entry['label']}**")
+            for step in entry["steps"]:
+                extra = ""
+                if step.loop_step:
+                    extra += f" · lap {step.loop_step} of {MAX_STEPS}"
+                if step.llm:
+                    extra += " · 🤖 **LLM**"
+                color = STATUS_COLOR.get(step.status, "")
+                text = f"{color}[{step.text}]" if color else step.text
+                st.markdown(f"`{step.time}` {step.icon} {text}{extra}")
+            if entry["rules_held"]:
+                st.caption(RULE_BADGE)
+            st.divider()
+
+
+@st.fragment(run_every=refresh)
+def my_day_column() -> None:
+    fresh = recent_lead_ids(read_runs(settings.state_db, limit=20), datetime.now(timezone.utc).isoformat())
+    my_day_main(fresh)
+
+
+def my_day() -> None:
+    """The main column and the right panel refresh on their own, so a replay in the panel does not
+    re-read every lead's notes from Pixxi on each frame."""
+    presenter = st.toggle("Presenter mode: show what the AI is doing", value=False, key="presenter",
+                          help="On: the 'Behind the scenes' panel on the right (for the demo). "
+                               "Off: the page as a real estate agent would see it.")
+    if not presenter:
+        st.session_state.pop("replay", None)
+        my_day_column()
+        return
+    main, side = st.columns([3, 1.4], gap="large")
+    with main:
+        my_day_column()
+    with side:
+        behind_the_scenes()
+
+
 # -- what's happening: the story of one run (auto-refreshing) ----------------------------------
 @st.fragment(run_every=refresh)
 def whats_happening() -> None:
@@ -213,6 +539,12 @@ def whats_happening() -> None:
         m[1].metric("Writes (C8)", f"{summary['notes']} notes · {summary['reminders']} rem.")
         m[2].metric("LLM calls", summary["llm_calls"])
         m[3].metric("Cost (est.)", f"${summary['cost_usd']:.4f}")
+        loops = agent_loops(events)
+        if loops:
+            with st.expander(f"🔁 Agent loops: {len(loops)} agent(s), lap by lap", expanded=True):
+                st.caption("Each lap: the LLM decides (read more, propose or abstain), code checks the proposal, "
+                           "and a failed check goes back to the LLM to re-plan. At most 4 laps.")
+                render_loops(loops, wide=True)
         details = st.toggle("Show the details of each step", value=False)
         for k, step in enumerate(build_story(events), 1):
             color = STATUS_COLOR.get(step.status, "")
@@ -361,7 +693,10 @@ def activity_feed() -> None:
                        "A human note: Agent 1, then Agent 2. Events no built agent handles show no_route.")
 
 
-tab_story, tab_leads, tab_log = st.tabs(["🧭 What's happening", "📋 Leads & notes", "🔧 Technical log"])
+tab_day, tab_story, tab_leads, tab_log = st.tabs(
+    ["🏠 My day", "🧭 What's happening", "📋 Leads & notes", "🔧 Technical log"])
+with tab_day:
+    my_day()
 with tab_story:
     whats_happening()
 with tab_leads:
