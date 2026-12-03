@@ -39,7 +39,8 @@ Master's thesis (MDT999, Design Science Research): an agentic AI middleware betw
 | 11. Three evaluation batches (`data/synthetic/batches/`, generator `data/synthetic/batches.py`) | ✅ Done 29 Nov (not committed yet; the user commits) |
 | 12. Evaluation harness (`eval/harness.py`, `metrics.py`, `report.py`, `run.py`, `fake.py`) | ✅ Done 30 Nov, dry runs pass (not committed yet; the user commits) |
 | Real evaluation runs (run 2 after the Agent 1 fix: `eval/results/20261129T214604Z`) | ✅ Done 30 Nov |
-| **Human ratings + user decisions on M2, Agent 2 and Agent 4 reverse metric (see "Resume here")** | **⏭ NEXT** |
+| LLM judge ratings + decisions on M2, Agent 2 and Agent 4 reverse metric (3-4 Dec) | ✅ |
+| **Thesis writing (see `docs/THESIS_WRITING_GUIDE.md`)** | **⏭ NEXT** |
 
 ## 3. Decisions made by the user (do not re-ask)
 
@@ -238,12 +239,6 @@ uv run python -m scripts.subscribe_webhooks                                     
 - **Real evaluation, run 2 (after the fix) = THE RESULTS:** `eval/results/20261129T214604Z/` (A 478 calls $0.30, B 452 $0.29, C 176 $0.11, A without M2 418 $0.28; total 1,524 calls, $0.97, ~47 min; 723 runs with no human input, 0 errors, 0 hard-rule violations). Agent 1 precision 96/98/97%, recall 93/96/94% (target 80% met). Intent 78-96%. Agent 2 score band A 63%, B 45%, C 73% (over-scores medium as high: A 11/31, B 16/25; never under-scores high). M2 high-intent ≤4 h 0% (n=4/4/2), median window 6 h with M2 vs 24 h without (prompt rule "urgent = high intent and a fresh lead"; these leads are weeks old). Agent 3 100% recall, precision, correct abstains. Agent 4 within tolerance 100%, among expected 98/79/94%, Pixxi baseline overlap 79-94%, reverse precision 90/52/75%, reverse recall 12-22% (ground truth `reverse_matches` in `batches._matches` uses only budget and type; Agent 4 also checks area and bedrooms and abstains with those reasons). M1 coverage 100%.
 - Real LLM spend total ≈ $1.57 (development ~$0.05, run attempts ~$0.55, run 2 $0.97). Not results: `20261129T203033Z`, `20261129T213530Z` (incomplete). Run 1 `20261129T204429Z` = pre-fix run, reported as such.
 
-## Resume here (state on 30 Nov 2026)
-All 15 gaps are done and the real evaluation has run. 338 offline tests pass. Open items, in order:
-1. **User: fill the rating sheets** `eval/results/20261129T214604Z/<batch>/rating_sheet.csv` (Agent 3 drafts 1-5, Agent 4 relevant yes/no), then `uv run python -m eval.run report --results eval/results/20261129T214604Z` (no LLM cost).
-2. **User decisions still open:**
-   - M2 4-hour target: report as a finding (recommended: 4x faster than without M2, target missed because of the "fresh lead" rule, tiny n), or one prompt v2 iteration checked on a practice batch.
-   - Agent 2 over-scoring: report as a finding, or a prompt v2 on a practice batch.
-   - Agent 4 reverse recall: do not change the ground truth after seeing results (E7); report it with the abstain reasons, optionally add a clearly labelled post-hoc metric that also requires area and bedrooms.
-   - Optional: LLM judge as a second rater (gpt-4.1 vs mini), mock request-body logging switch, read interval 0 in mock mode, mock duplicate-lead-id fix (user said skip for now).
-3. Then writing up (plan_to_5_dec.md). Any new real LLM run needs the user's go-ahead.
+## Resume here (state on 4 Dec 2026)
+All 15 gaps are done; run 2 (`eval/results/20261129T214604Z`) is the result. 3-4 Dec: M2 and Agent 2 reported as findings (user decision); post-hoc reverse recall added (69/87/100 %); no human rating (user decision 4 Dec): an LLM judge rated a fixed sample of 65 items (`judge_sample.csv`, `judge_ratings.csv`, 65 calls, $0.015): Agent 3 drafts 4+ 32 %, Agent 4 relevant 80 %, both below target and reported as findings. `docs/THESIS_WRITING_GUIDE.md` written for the thesis-writing chat. 359 offline tests pass. Left uncommitted for the user.
+Next: thesis writing (plan_to_5_dec.md). Any new real LLM run needs the user's go-ahead.

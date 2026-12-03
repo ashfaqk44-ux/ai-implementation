@@ -234,6 +234,13 @@
   "low": 0.1232,
   "high": 0.375
  },
+ "reverse_recall_posthoc": {
+  "k": 9,
+  "n": 13,
+  "value": 0.6923,
+  "low": 0.4237,
+  "high": 0.8732
+ },
  "reengagement_rubric_4plus": {
   "k": 0,
   "n": 0,

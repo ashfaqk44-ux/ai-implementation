@@ -1,8 +1,8 @@
 """Metrics for one replayed batch: raw results (eval/harness.py) against ground_truth.json.
 
 Every proportion comes with a 95 percent Wilson interval (sound for small samples and for 0 or
-100 percent). Targets are the README section 9 thresholds. Human-rated metrics (re-engagement
-rubric, recommendation relevance) are filled from the rating sheet when it has ratings.
+100 percent). Targets are the README section 9 thresholds. Rated metrics (re-engagement
+rubric, recommendation relevance) are filled from the LLM judge's ratings (eval/review.py).
 
 Definitions
 - Agent 1 field precision / recall (README: 80 percent): fields purpose, budget_min_aed,
@@ -14,7 +14,7 @@ Definitions
 - M2 response timing (README: 4 h or less for high-intent leads): high intent = expected band high.
 - Agent 3: draft precision and recall against expected dormancy; rubric (README: 75 percent >= 4/5).
 - Agent 4: forward picks within the tolerance and among the expected matches (README: 85 percent);
-  relevance by human review (README: 90 percent); reverse matches against the expected pairs;
+  relevance rated by the LLM judge (README: 90 percent); reverse matches against the expected pairs;
   overlap with Pixxi's own matching (baseline).
 - Autonomy (from the C9 trace): per agent run, the share that chose at least one read, re-planned
   (a proposal rejected by validation, then another step), abstained with a reason, and the number
@@ -69,7 +69,32 @@ def band(score: int, bands: dict[str, list[int]]) -> str:
     return next(name for name, (lo, hi) in bands.items() if lo <= score <= hi)
 
 
-def compute(raw: dict, ground_truth: dict, ratings: list[dict] | None = None) -> dict[str, Any]:
+def strict_reverse_pairs(ground_truth: dict, leads: list[dict], listings: list[dict]) -> set[tuple[int, int]]:
+    """POST-HOC answer key (added 3 Dec 2026, after run 2): the expected reverse pairs that also match
+    the lead's area and bedroom range. The original key (budget + type only) is kept and still reported;
+    this one only explains the low original recall. A field the lead left empty does not exclude a pair."""
+    lead_by_id = {int(l["id"]): l for l in leads}
+    listing_by_id = {int(l["id"]): l for l in listings}
+    pairs = set()
+    for t in ground_truth["leads"]:
+        lead = lead_by_id.get(int(t["lead_id"]), {})
+        for lid in t["expected"]["reverse_matches"]:
+            listing = listing_by_id.get(int(lid))
+            if listing is None:
+                continue
+            region = (lead.get("region") or "").strip().lower()
+            if region and (listing.get("region") or "").strip().lower() != region:
+                continue
+            rooms = [x for x in (lead.get("rooms") or "").replace("Studio", "0").split("|") if x.strip()]
+            beds = listing.get("bedRooms")
+            if rooms and beds is not None and not int(rooms[0]) <= beds <= int(rooms[-1]):
+                continue
+            pairs.add((int(t["lead_id"]), int(lid)))
+    return pairs
+
+
+def compute(raw: dict, ground_truth: dict, ratings: list[dict] | None = None,
+            strict_reverse: set[tuple[int, int]] | None = None) -> dict[str, Any]:
     truth = {t["lead_id"]: t for t in ground_truth["leads"]}
     notes = latest_notes(raw)
     note_leads = {r["lead_id"] for r in raw["runs"] if r["event"] == "ADD_LEAD_NOTE"}
@@ -183,8 +208,10 @@ def compute(raw: dict, ground_truth: dict, ratings: list[dict] | None = None) ->
     m["recommendation_overlap_pixxi_baseline"] = wilson(in_baseline, picks)
     m["reverse_precision"] = wilson(rev_pairs_ok, rev_pairs_got)
     m["reverse_recall"] = wilson(sum(1 for p in all_reverse if p in reverse_notes), len(all_reverse))
+    if strict_reverse is not None:  # post-hoc, see strict_reverse_pairs
+        m["reverse_recall_posthoc"] = wilson(len(strict_reverse & reverse_notes), len(strict_reverse))
 
-    # -- human ratings (rating sheet) --------------------------------------------------------------------------
+    # -- rated metrics (LLM judge) --------------------------------------------------------------------------
     rated_draft = [r for r in (ratings or []) if r.get("agent") == "agent_3_reengagement" and r.get("rating_1_to_5")]
     rated_rec = [r for r in (ratings or []) if r.get("agent") == "agent_4_recommendation" and r.get("relevant_yes_no")]
     m["reengagement_rubric_4plus"] = wilson(sum(1 for r in rated_draft if int(r["rating_1_to_5"]) >= 4), len(rated_draft))

@@ -17,13 +17,14 @@ Values: share with 95% Wilson interval and number of items.
 | Agent 3: dormant leads with a draft (recall) | 100.0% (56.5-100.0), n=5 |  |
 | Agent 3: drafts that went to dormant leads (precision) | 100.0% (56.5-100.0), n=5 |  |
 | Agent 3: non-dormant leads correctly left alone | 100.0% (92.1-100.0), n=45 |  |
-| Agent 3: drafts rated 4 of 5 or higher (human) | n/a (0 items) | ≥ 75% |
+| Agent 3: drafts rated 4 of 5 or higher (LLM judge, sample) | 33.3% (6.2-79.2), n=3 | ≥ 75% |
 | Agent 4: picks within the budget tolerance | 100.0% (92.4-100.0), n=47 | ≥ 85% |
 | Agent 4: picks among the expected matches | 78.7% (65.1-88.0), n=47 |  |
 | Agent 4: picks also in Pixxi's own matching (baseline overlap) | 91.5% (80.1-96.6), n=47 |  |
 | Agent 4: reverse matches that fit (precision) | 52.4% (32.4-71.7), n=21 |  |
 | Agent 4: expected reverse matches found (recall) | 12.5% (7.4-20.2), n=104 |  |
-| Agent 4: recommendations relevant (human) | n/a (0 items) | ≥ 90% |
+| Agent 4: reverse recall, POST-HOC key also requiring area + bedrooms | 86.7% (62.1-96.3), n=15 |  |
+| Agent 4: recommendations relevant (LLM judge, sample) | 72.7% (51.8-86.9), n=22 | ≥ 90% |
 | Runs completed without human input | 100.0% (98.5-100.0), n=245 |  |
 
 M2 median contact window: high-intent leads 6.0 h, all scored leads 6.0 h (baseline 24-72 h).

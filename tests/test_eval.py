@@ -74,30 +74,9 @@ def test_outputs_and_rating_sheet(small):
     assert "DRY RUN with the scripted LLM" in md and "Hard rules (must be 0)" in md
     rows = read_ratings(out / "rating_sheet.csv")
     drafts = [r for r in rows if r["agent"] == "agent_3_reengagement"]
-    assert drafts and all(r["rating_1_to_5"] == "" for r in drafts)
+    assert drafts and all(r["output"] for r in drafts)
     names = {l["name"] for l in json.loads((small["batch_dir"] / "leads.json").read_text(encoding="utf-8"))}
-    assert not any(n in r["context"] + r["output"] for r in rows for n in names)  # no personal data for raters
-
-
-def test_ratings_are_added_by_the_report_command(small):
-    out = small["out"]
-    path = out / "rating_sheet.csv"
-    rows = read_ratings(path)
-    for r in rows:
-        if r["agent"] == "agent_3_reengagement":
-            r["rating_1_to_5"] = "5"
-        else:
-            r["relevant_yes_no"] = "yes"
-    with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-    assert run_main(["report", "--results", str(out.parent)]) == 0
-    m = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
-    assert m["reengagement_rubric_4plus"]["value"] == 1.0
-    # ratings survive a rewrite of the sheet
-    assert any(r["rating_1_to_5"] == "5" for r in read_ratings(path))
-    assert (out.parent / "comparison.md").exists()
+    assert not any(n in r["context"] + r["output"] for r in rows for n in names)  # no personal data for the judge
 
 
 def test_m2_off_gives_the_baseline_window(small, tmp_path):
@@ -126,3 +105,29 @@ def test_real_run_needs_an_api_key(monkeypatch, capsys):
     monkeypatch.setattr("src.config.get_settings", lambda: Settings(_env_file=None, openai_api_key=None))
     assert run_main(["run", "--batch", "C_quiet"]) == 1
     assert "--scripted" in capsys.readouterr().out
+
+
+def test_report_uses_the_judge_ratings_and_adds_the_posthoc_metric(small):
+    root = small["out"].parent
+    assert run_main(["sample", "--results", str(root), "--drafts", "2", "--recs", "2"]) == 0
+    sample = read_ratings(root / "judge_sample.csv")
+    assert sample and "rating_1_to_5" not in sample[0]  # nothing for a human to fill in
+    with (root / "judge_ratings.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["item_id", "agent", "judge_rating_1_to_5", "judge_relevant_yes_no", "judge_reason"])
+        w.writeheader()
+        for r in sample:
+            draft = r["agent"] == "agent_3_reengagement"
+            w.writerow({"item_id": r["item_id"], "agent": r["agent"], "judge_reason": "x",
+                        "judge_rating_1_to_5": "5" if draft else "", "judge_relevant_yes_no": "" if draft else "yes"})
+    assert run_main(["report", "--results", str(root)]) == 0
+    m = json.loads((small["out"] / "metrics.json").read_text(encoding="utf-8"))
+    if any(r["agent"] == "agent_3_reengagement" for r in sample):
+        assert m["reengagement_rubric_4plus"]["value"] == 1.0
+    if any(r["agent"] == "agent_4_recommendation" for r in sample):
+        assert m["recommendation_relevant"]["value"] == 1.0
+    assert "reverse_recall_posthoc" in m
+    review = (root / "review.md").read_text(encoding="utf-8")
+    assert "LLM judge" in review
+    comparison = (root / "comparison.md").read_text(encoding="utf-8")
+    assert "POST-HOC" in comparison and "(human)" not in comparison
+    assert run_main(["sample", "--results", str(root)]) == 1  # the judge ratings refer to the existing sample

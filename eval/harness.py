@@ -11,8 +11,8 @@ The harness sits outside the system (design v4.4, section 7). For one batch it:
    orchestrator run, every LLM call record, and the hard-rule checks (forbidden calls, untagged
    writes, personal data in any LLM prompt).
 
-Raw results are saved (raw.json) so metrics can be recomputed later, for example after the human
-ratings are filled in, without new LLM calls (eval/metrics.py, eval/report.py).
+Raw results are saved (raw.json) so metrics can be recomputed later, for example after the LLM
+judge has rated, without new LLM calls (eval/metrics.py, eval/report.py).
 """
 
 from __future__ import annotations

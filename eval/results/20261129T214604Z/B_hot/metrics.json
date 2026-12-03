@@ -234,19 +234,26 @@
   "low": 0.0745,
   "high": 0.2022
  },
+ "reverse_recall_posthoc": {
+  "k": 13,
+  "n": 15,
+  "value": 0.8667,
+  "low": 0.6212,
+  "high": 0.9626
+ },
  "reengagement_rubric_4plus": {
-  "k": 0,
-  "n": 0,
-  "value": null,
-  "low": null,
-  "high": null
+  "k": 1,
+  "n": 3,
+  "value": 0.3333,
+  "low": 0.0615,
+  "high": 0.7923
  },
  "recommendation_relevant": {
-  "k": 0,
-  "n": 0,
-  "value": null,
-  "low": null,
-  "high": null
+  "k": 16,
+  "n": 22,
+  "value": 0.7273,
+  "low": 0.5185,
+  "high": 0.8685
  },
  "autonomy": {
   "agent_1_qualification": {

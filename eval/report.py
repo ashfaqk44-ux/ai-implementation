@@ -1,10 +1,10 @@
-"""Result tables (Markdown) and the human rating sheet (CSV) for the evaluation.
+"""Result tables (Markdown) and the rating sheet (CSV) for the evaluation.
 
 - results.md per batch run: every metric with its 95 percent interval and the README target.
 - comparison.md: batches side by side (A vs B vs C), plus A with vs without M2 when both exist.
-- rating_sheet.csv: Agent 3 drafts (rate 1-5) and Agent 4 recommendations (relevant yes/no), with
-  the lead context a rater needs and no personal data. Fill in the empty columns, then run
-  `uv run python -m eval.run report --results <folder>` to add the ratings to the tables.
+- rating_sheet.csv: every Agent 3 draft and Agent 4 recommendation with its lead context and no
+  personal data. The pool the LLM judge samples from (eval/review.py); `eval.run report` adds the
+  judge's ratings to the tables.
 """
 
 from __future__ import annotations
@@ -16,8 +16,7 @@ from typing import Any
 
 from eval.metrics import AGENTS, TARGETS
 
-RATING_COLUMNS = ["item_id", "batch", "lead_id", "agent", "kind", "context", "output", "rating_1_to_5",
-                  "relevant_yes_no", "rater", "comment"]
+RATING_COLUMNS = ["item_id", "batch", "lead_id", "agent", "kind", "context", "output"]
 ROWS = [
     ("M1: new leads with a Layer 1 note", "m1_coverage"),
     ("M1: edge cases flagged (budget below listing, no listing, missing budget)", "m1_edge_cases_flagged"),
@@ -30,13 +29,14 @@ ROWS = [
     ("Agent 3: dormant leads with a draft (recall)", "reengagement_recall"),
     ("Agent 3: drafts that went to dormant leads (precision)", "reengagement_precision"),
     ("Agent 3: non-dormant leads correctly left alone", "reengagement_correct_abstain"),
-    ("Agent 3: drafts rated 4 of 5 or higher (human)", "reengagement_rubric_4plus"),
+    ("Agent 3: drafts rated 4 of 5 or higher (LLM judge, sample)", "reengagement_rubric_4plus"),
     ("Agent 4: picks within the budget tolerance", "recommendation_within_tolerance"),
     ("Agent 4: picks among the expected matches", "recommendation_among_expected"),
     ("Agent 4: picks also in Pixxi's own matching (baseline overlap)", "recommendation_overlap_pixxi_baseline"),
     ("Agent 4: reverse matches that fit (precision)", "reverse_precision"),
     ("Agent 4: expected reverse matches found (recall)", "reverse_recall"),
-    ("Agent 4: recommendations relevant (human)", "recommendation_relevant"),
+    ("Agent 4: reverse recall, POST-HOC key also requiring area + bedrooms", "reverse_recall_posthoc"),
+    ("Agent 4: recommendations relevant (LLM judge, sample)", "recommendation_relevant"),
     ("Runs completed without human input", "runs_without_human_input"),
 ]
 
@@ -136,15 +136,11 @@ def rating_rows(raw: dict, ground_truth: dict) -> list[dict]:
 
 
 def write_rating_sheet(path: Path, rows: list[dict]) -> None:
-    """Write the sheet, keeping ratings already entered for the same items."""
-    existing = {r["item_id"]: r for r in read_ratings(path)}
+    """Write the list of rateable items (the LLM judge samples from it)."""
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=RATING_COLUMNS)
         w.writeheader()
-        for row in rows:
-            old = existing.get(row["item_id"], {})
-            w.writerow({**{c: "" for c in RATING_COLUMNS}, **row,
-                        **{k: old[k] for k in ("rating_1_to_5", "relevant_yes_no", "rater", "comment") if old.get(k)}})
+        w.writerows(rows)
 
 
 def read_ratings(path: Path) -> list[dict]:
